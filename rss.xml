@@ -5,8 +5,16 @@
     <link>https://tolstobrovevgeniy.ru/</link>
     <description>Маркетолог, автор контент-завода на Claude Code</description>
     <language>ru</language>
-    <lastBuildDate>Sat, 28 Nov 2026 15:24:20 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 16:47:18 GMT</lastBuildDate>
     <atom:link href="https://tolstobrovevgeniy.ru/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>«Ты сеньор с 20-летним опытом»: какие волшебные фразы в промптах Claude работают, а какие нет</title>
+      <link>https://tolstobrovevgeniy.ru/g/volshebnye-frazy-v-promptah-claude/</link>
+      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/volshebnye-frazy-v-promptah-claude/</guid>
+      <pubDate>Sat, 28 Nov 2026 09:00:00 GMT</pubDate>
+      <category>Разбор</category>
+      <description>Разбираю пять заклинаний из мультика про месяц вайбкодинга: роль, «думай глубже», «перепроверь», «раздели на агентов» и капс с матом. Что из этого правда меняет ответ и какими словами заменить остальное</description>
+    </item>
     <item>
       <title>10 агентов Claude Code с готовыми инструкциями: команда, которая записала за меня рилс</title>
       <link>https://tolstobrovevgeniy.ru/g/10-agentov-claude-code-instrukcii/</link>
@@ -158,14 +166,6 @@
       <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
       <category>Разбор</category>
       <description>Илон Маск объявил, что Grok Bot будет сам выбирать модель под задачу, включая Claude, Midjourney и Suno. Разбираю, что подтверждено, что пока туман, и даю таблицу: какую нейросеть эксперту брать под тексты, картинки, видео и музыку</description>
-    </item>
-    <item>
-      <title>Meta Muse и другие ИИ-агенты: что они умеют, сколько стоят и какие три задачи эксперту отдать им уже сейчас</title>
-      <link>https://tolstobrovevgeniy.ru/g/meta-muse-lichnyj-ii-agent/</link>
-      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/meta-muse-lichnyj-ii-agent/</guid>
-      <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
-      <category>Разбор</category>
-      <description>Meta запустила Muse, личного агента, который сам покупает билеты и заполняет формы. Сравниваю его с ChatGPT Dots, Gemini Spark и Grok Bot и объясняю, почему пока не стоит давать агентам доступ к оплате</description>
     </item>
   </channel>
 </rss>
