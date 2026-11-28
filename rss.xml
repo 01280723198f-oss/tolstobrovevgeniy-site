@@ -5,8 +5,16 @@
     <link>https://tolstobrovevgeniy.ru/</link>
     <description>Маркетолог, автор контент-завода на Claude Code</description>
     <language>ru</language>
-    <lastBuildDate>Fri, 27 Nov 2026 07:21:34 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 15:24:20 GMT</lastBuildDate>
     <atom:link href="https://tolstobrovevgeniy.ru/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>10 агентов Claude Code с готовыми инструкциями: команда, которая записала за меня рилс</title>
+      <link>https://tolstobrovevgeniy.ru/g/10-agentov-claude-code-instrukcii/</link>
+      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/10-agentov-claude-code-instrukcii/</guid>
+      <pubDate>Sat, 28 Nov 2026 09:00:00 GMT</pubDate>
+      <category>Инструкция</category>
+      <description>Обещал в рилсе. Главный агент, тренер и ещё восемь: что такое агент в Claude Code, готовые шаблоны инструкций для копирования и порядок, как поставить команду себе за вечер</description>
+    </item>
     <item>
       <title>Промт, который проверяет пост по системе Альбукерке до публикации</title>
       <link>https://tolstobrovevgeniy.ru/g/proverka-posta-po-albukerke/</link>
@@ -158,14 +166,6 @@
       <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
       <category>Разбор</category>
       <description>Meta запустила Muse, личного агента, который сам покупает билеты и заполняет формы. Сравниваю его с ChatGPT Dots, Gemini Spark и Grok Bot и объясняю, почему пока не стоит давать агентам доступ к оплате</description>
-    </item>
-    <item>
-      <title>ИИ работает, пока ноутбук выключен: ChatGPT Dots и Gemini Spark. Три ночные задачи для эксперта и как обойтись без подписки за 200 долларов</title>
-      <link>https://tolstobrovevgeniy.ru/g/ii-agenty-rabotayut-nochyu-dots-spark/</link>
-      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/ii-agenty-rabotayut-nochyu-dots-spark/</guid>
-      <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
-      <category>Инструкция</category>
-      <description>OpenAI и Google выпустили агентов, которые продолжают работу в облаке, когда ты спишь. Разбираю, что умеет каждый, как задать им границы и как собрать ночную смену на обычном Claude или ChatGPT</description>
     </item>
   </channel>
 </rss>
