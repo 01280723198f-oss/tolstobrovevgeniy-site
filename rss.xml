@@ -5,8 +5,16 @@
     <link>https://tolstobrovevgeniy.ru/</link>
     <description>Маркетолог, автор контент-завода на Claude Code</description>
     <language>ru</language>
-    <lastBuildDate>Sat, 28 Nov 2026 17:20:16 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 16:56:52 GMT</lastBuildDate>
     <atom:link href="https://tolstobrovevgeniy.ru/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Как снимать свой путь каждый день, если монтаж за тебя делает Claude</title>
+      <link>https://tolstobrovevgeniy.ru/g/snimat-svoy-put-montazh-claude/</link>
+      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/snimat-svoy-put-montazh-claude/</guid>
+      <pubDate>Sun, 29 Nov 2026 09:00:00 GMT</pubDate>
+      <category>Инструкция</category>
+      <description>Громкие запуски сейчас делают не эксперты, а люди, которые показывают дорогу. Разбираю, что снимать, когда ты ещё не на вершине, как уложиться в 15 минут в день и какую часть работы отдать Claude</description>
+    </item>
     <item>
       <title>Чтобы агенты не выложили 40 рилсов про корм: где поставить стоп-кран в ИИ-контент-заводе</title>
       <link>https://tolstobrovevgeniy.ru/g/ii-agenty-kontent-stop-kran/</link>
@@ -158,14 +166,6 @@
       <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
       <category>Инструкция</category>
       <description>Anthropic запустила бету Claude Dashboards: подключаешь данные, спрашиваешь словами, получаешь живую панель. Разбираю, как это устроено, как проверить цифры и как собрать похожую панель из обычной выгрузки таблицы</description>
-    </item>
-    <item>
-      <title>ChatGPT теперь отвечает таблицами и схемами: что такое Intelligent UI и 5 запросов, которые стоит попробовать</title>
-      <link>https://tolstobrovevgeniy.ru/g/chatgpt-intelligent-ui-naglyadnye-otvety/</link>
-      <guid isPermaLink="true">https://tolstobrovevgeniy.ru/g/chatgpt-intelligent-ui-naglyadnye-otvety/</guid>
-      <pubDate>Tue, 13 Oct 2026 09:00:00 GMT</pubDate>
-      <category>Инструкция</category>
-      <description>OpenAI выкатила GPT-6 с наглядными ответами, бесплатные пользователи получили их 8 октября. Разбираю, как это работает, где подвох и как превратить ответ ChatGPT в карусель или слайд за пару минут</description>
     </item>
   </channel>
 </rss>
