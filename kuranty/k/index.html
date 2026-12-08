@@ -166,7 +166,7 @@ footer{padding:30px 0 50px;color:var(--dim);font-size:14px}
 <body>
 <div class="app">
 <aside>
-  <div class="brand"><i>🎄</i><div><b>Деньги до <span>курантов</span></b><small>спринт 10–23 декабря · кабинет</small></div></div>
+  <div class="brand"><i>🎄</i><div><b>Деньги до <span>курантов</span></b><small>спринт 14–27 декабря · кабинет</small></div></div>
   <div class="prog"><div class="prog-top"><span>Пройдено</span><b id="pc">0 из 15</b></div><div class="bar"><i id="pb"></i></div></div>
   <nav><div class="lbl">14 дней до курантов</div><a href="#tpl" id="nav-tpl"><span class="n">📄</span><span class="t">Шаблоны</span><span class="ok"></span></a></nav>
   <div class="side-foot">Отметки сохраняются в этом браузере. Застрял: напиши в чат спринта, там разбираем каждый день.</div>
@@ -249,7 +249,7 @@ const F=[...Array(Math.round(Math.min(70,W/18)))].map(()=>({x:Math.random()*W,y:
     let parts;
     try {
       if (!K) throw new Error("нет ключа");
-      parts = JSON.parse(new TextDecoder().decode(await dec("c.bin?v=38a19b4d1e")));
+      parts = JSON.parse(new TextDecoder().decode(await dec("c.bin?v=37e4202f3a")));
     } catch (e) {
       document.getElementById("lessons").innerHTML =
         '<section class="lesson"><div class="wrap"><div class="kicker">Доступ</div>' +
