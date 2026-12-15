@@ -1,0 +1,11 @@
+{
+  "name": "Суфлёр — запись без водяного знака",
+  "short_name": "Суфлёр",
+  "start_url": "/suflyor/",
+  "scope": "/suflyor/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#17161A",
+  "theme_color": "#17161A",
+  "icons": [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]
+}
