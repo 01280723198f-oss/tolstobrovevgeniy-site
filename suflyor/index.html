@@ -45,7 +45,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 /* ---------- экран камеры ---------- */
 #cam{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;background:#000;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#video.mirror{transform:scaleX(-1)}
+#video.mirror,#glc.mirror{transform:scaleX(-1)}
+#glc{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sub{display:block;color:var(--mute);font-size:12px;font-weight:400;margin-top:2px}
 #prompter{position:absolute;left:0;right:0;top:0;height:42%;overflow:hidden;touch-action:none;
   background:linear-gradient(rgba(0,0,0,.72) 70%,rgba(0,0,0,0));padding-top:env(safe-area-inset-top)}
 @media (orientation:landscape){#prompter{left:12%;right:12%;height:46%}}
@@ -109,6 +111,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <label>Качество
       <span class="seg" id="qSeg"><button data-v="1080">1080p</button><button data-v="2160">4K</button></span>
     </label>
+    <label><span>Цвет камеры<span class="sub">яркость −3 · контраст +3 · насыщенность +2 · резкость +30 · тени −3 · тон +2 · светлые +5 · HSL: оранжевый тон −12, жёлтый тон −40 и насыщ. −10, зелёный насыщ. −70</span></span>
+      <span class="seg" id="gradeSeg"><button data-v="on">Пресет</button><button data-v="off">Без</button></span>
+    </label>
     <label>Скорость <input type="range" id="speed" min="1" max="30" step="1"></label>
     <label>Размер текста <input type="range" id="size" min="20" max="72" step="2"></label>
     <label>Прокрутка за голосом (бета): текст едет, пока говоришь <input type="checkbox" id="voice"></label>
@@ -124,6 +129,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 <!-- ======= КАМЕРА ======= -->
 <section id="cam" class="hidden">
   <video id="video" playsinline autoplay muted></video>
+  <canvas id="glc" class="hidden"></canvas>
   <div id="grid" class="hidden"><div class="l" style="left:33.33%;top:0;bottom:0;width:1px"></div><div class="l" style="left:66.66%;top:0;bottom:0;width:1px"></div><div class="l" style="top:33.33%;left:0;right:0;height:1px"></div><div class="l" style="top:66.66%;left:0;right:0;height:1px"></div><div class="safe"><span>безопасная зона Reels</span></div></div>
   <div id="prompter"><div id="marker"></div><div id="ptext"></div><div id="paused" class="hidden">пауза</div></div>
   <div id="voiceTag" class="hidden">🎙 за голосом</div>
@@ -136,6 +142,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <div class="side">
       <button id="backBtn" aria-label="Назад к тексту">✕</button>
       <button id="flipBtn" aria-label="Сменить камеру">⟲</button>
+      <button id="gradeBtn" aria-label="Цвет вкл/выкл">🎨</button>
     </div>
     <div id="recWrap"><button id="rec" aria-label="Запись"><i></i></button><span id="recLbl">Запись</span></div>
     <div class="side">
@@ -162,7 +169,7 @@ const $ = id => document.getElementById(id);
 const LS = 'suflyor.v1';
 
 /* ---------- состояние ---------- */
-const def = {scripts:[{id:Date.now(),text:''}], cur:0, fmt:'v', facing:'user', q:'1080', speed:8, size:36, cd:true, mir:false, voice:false, grid:true};
+const def = {scripts:[{id:Date.now(),text:''}], cur:0, fmt:'v', facing:'user', q:'1080', speed:8, size:36, cd:true, mir:false, voice:false, grid:true, grade:'on'};
 let S; try{ S = Object.assign({}, def, JSON.parse(localStorage.getItem(LS)||'{}')); }catch(e){ S = {...def}; }
 if(!S.scripts.length) S.scripts = [{id:Date.now(),text:''}];
 if(S.cur >= S.scripts.length) S.cur = 0;
@@ -188,7 +195,7 @@ function seg(id,key,after){
   el.addEventListener('click', e=>{ const b = e.target.closest('button'); if(!b) return; e.preventDefault(); S[key]=b.dataset.v; save(); paint(); after&&after(); });
   paint();
 }
-seg('fmtSeg','fmt'); seg('camSeg','facing'); seg('qSeg','q');
+seg('fmtSeg','fmt'); seg('camSeg','facing'); seg('qSeg','q'); seg('gradeSeg','grade');
 $('speed').value = S.speed; $('size').value = S.size; $('cd').checked = S.cd; $('mir').checked = S.mir;
 $('speed').oninput = e => { S.speed = +e.target.value; save(); };
 $('size').oninput  = e => { S.size  = +e.target.value; save(); };
@@ -222,7 +229,7 @@ const isDesktop = matchMedia('(pointer: fine)').matches && !('ontouchstart' in w
 const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 // на компьютере вертикаль 9:16 вырезаем из центра кадра веб-камеры
 const cropV = () => { const [w,h] = frameSize(); return S.fmt === 'v' && w > h; };
-let cropCanvas = null, cropRaf = 0;
+let cropCanvas = null, cropRaf = 0, recSrc = null;
 
 async function openCam(){
   stopStream();
@@ -239,6 +246,7 @@ async function openCam(){
   }
   const v = $('video'); v.srcObject = stream; v.classList.toggle('mirror', S.facing==='user');
   await v.play().catch(()=>{});
+  applyGrade();
   setTimeout(checkFrame, 300);
 }
 function stopStream(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } }
@@ -281,6 +289,98 @@ $('video').addEventListener('loadedmetadata', checkFrame);
 $('video').addEventListener('resize', checkFrame);
 window.addEventListener('orientationchange', ()=> setTimeout(()=>{ if(!recorder && !$('cam').classList.contains('hidden')) openCam(); layoutPrompter(); }, 400));
 window.matchMedia('(orientation: portrait)').addEventListener('change', ()=> setTimeout(()=>{ if(!recorder && !$('cam').classList.contains('hidden')) openCam(); layoutPrompter(); }, 400));
+
+/* ---------- цвет камеры (WebGL) ---------- */
+// Пресет со скринов. Шкала как в редакторах: −100…+100
+const PRESET = {bright:-3, contrast:3, sat:2, sharp:30, shadows:-3, tone:2, highlights:5,
+                orangeHue:-12, yellowHue:-40, yellowSat:-10, greenSat:-70};
+let gl = null, glOK = false, glRaf = 0, glU = {};
+const VS = `attribute vec2 a; varying vec2 uv; void main(){ uv = vec2(a.x*.5+.5, .5-a.y*.5); gl_Position = vec4(a,0.,1.); }`;
+const FS = `precision highp float;
+varying vec2 uv; uniform sampler2D t; uniform vec2 px;
+uniform float uBr,uCt,uSat,uSh,uShd,uHl,uTone,uOh,uYh,uYs,uGs;
+vec3 rgb2hsv(vec3 c){ vec4 K=vec4(0.,-1./3.,2./3.,-1.); vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));
+  vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r)); float d=q.x-min(q.w,q.y); float e=1.0e-10;
+  return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)), d/(q.x+e), q.x); }
+vec3 hsv2rgb(vec3 c){ vec4 K=vec4(1.,2./3.,1./3.,3.); vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www); return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y); }
+float band(float h,float c,float w){ float d=abs(mod(h-c+540.,360.)-180.); return clamp(1.-d/w,0.,1.); }
+void main(){
+  vec3 c = texture2D(t,uv).rgb;
+  vec3 b = (texture2D(t,uv+vec2(px.x,0.)).rgb + texture2D(t,uv-vec2(px.x,0.)).rgb + texture2D(t,uv+vec2(0.,px.y)).rgb + texture2D(t,uv-vec2(0.,px.y)).rgb)*.25;
+  c = clamp(c + (c-b)*uSh, 0., 1.);                 // резкость
+  c += uBr;                                          // яркость
+  c = (c-.5)*(1.+uCt)+.5;                            // контраст
+  float l = dot(c, vec3(.2126,.7152,.0722));
+  c += uShd*(1.-smoothstep(0.,.5,l));                // тени
+  c += uHl*smoothstep(.5,1.,l);                      // светлые участки
+  c.r += uTone; c.b -= uTone;                        // тон (теплее)
+  l = dot(c, vec3(.2126,.7152,.0722));
+  c = mix(vec3(l), c, 1.+uSat);                      // насыщенность
+  vec3 h = rgb2hsv(clamp(c,0.,1.));                  // HSL по цветам
+  float H = h.x*360.;
+  float wo = band(H,30.,25.), wy = band(H,58.,28.), wg = band(H,120.,50.);
+  H += wo*uOh + wy*uYh;
+  h.x = fract(H/360.);
+  h.y = clamp(h.y*(1.+wy*uYs+wg*uGs), 0., 1.);
+  gl_FragColor = vec4(hsv2rgb(h), 1.);
+}`;
+function initGL(){
+  try{
+    const c = $('glc'); gl = c.getContext('webgl', {preserveDrawingBuffer:true, alpha:false});
+    if(!gl) return false;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+      if(!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(pr); if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER, gl.LINEAR],[gl.TEXTURE_MAG_FILTER, gl.LINEAR]]
+      .forEach(([k,v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    const u = n => gl.getUniformLocation(pr, n);
+    glU.px = u('px');
+    const P = PRESET;
+    gl.uniform1f(u('uBr'),  P.bright/100*0.25);
+    gl.uniform1f(u('uCt'),  P.contrast/100*0.5);
+    gl.uniform1f(u('uSat'), P.sat/100);
+    gl.uniform1f(u('uSh'),  P.sharp/100*1.2);
+    gl.uniform1f(u('uShd'), P.shadows/100*0.25);
+    gl.uniform1f(u('uHl'),  P.highlights/100*0.25);
+    gl.uniform1f(u('uTone'),P.tone/100*0.1);
+    gl.uniform1f(u('uOh'),  P.orangeHue/100*30);
+    gl.uniform1f(u('uYh'),  P.yellowHue/100*30);
+    gl.uniform1f(u('uYs'),  P.yellowSat/100);
+    gl.uniform1f(u('uGs'),  P.greenSat/100);
+    return true;
+  }catch(e){ console.warn('WebGL', e); gl = null; return false; }
+}
+function renderGL(){
+  const v = $('video'), c = $('glc');
+  if(v.readyState >= 2 && v.videoWidth){
+    if(c.width !== v.videoWidth || c.height !== v.videoHeight){
+      c.width = v.videoWidth; c.height = v.videoHeight; gl.viewport(0, 0, c.width, c.height);
+      gl.uniform2f(glU.px, 1/c.width, 1/c.height);
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  glRaf = requestAnimationFrame(renderGL);
+}
+const gradeOn = () => S.grade === 'on' && glOK;
+function applyGrade(){
+  if(S.grade === 'on' && !gl) glOK = initGL();
+  cancelAnimationFrame(glRaf);
+  const on = gradeOn() && !$('cam').classList.contains('hidden');
+  $('glc').classList.toggle('hidden', !on);
+  $('glc').classList.toggle('mirror', S.facing === 'user');
+  $('gradeBtn').style.opacity = gradeOn() ? 1 : .45;
+  if(on) renderGL();
+}
+$('gradeBtn').onclick = () => { if(recorder) return; S.grade = S.grade === 'on' ? 'off' : 'on'; save(); applyGrade();
+  hud(gradeOn() ? 'Цвет: пресет' : 'Цвет: без обработки');
+  if(S.grade === 'on' && !glOK) err('Этот браузер не умеет обрабатывать цвет — пишу без пресета.'); };
 
 /* ---------- суфлёр ---------- */
 let offset = 0, running = false, lastT = 0, maxOff = 0, markY = 0;
@@ -400,14 +500,20 @@ async function startRec(){
   const [w,h] = outSize();
   const bps = (w*h >= 3840*2160*0.9) ? 30e6 : 10e6;
   let src = stream;
-  if(cropV()){
+  if(cropV() && document.createElement('canvas').captureStream){
     const v = $('video'), [fw,fh] = frameSize();
     cropCanvas = document.createElement('canvas'); cropCanvas.width = w; cropCanvas.height = h;
     const cx = cropCanvas.getContext('2d');
-    const draw = () => { cx.drawImage(v, (fw-w)/2, 0, w, fh, 0, 0, w, h); cropRaf = requestAnimationFrame(draw); };
+    const base = gradeOn() ? $('glc') : v;
+    const draw = () => { cx.drawImage(base, (fw-w)/2, 0, w, fh, 0, 0, w, h); cropRaf = requestAnimationFrame(draw); };
     draw();
     src = new MediaStream([...cropCanvas.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
+  } else if(gradeOn() && !$('glc').captureStream){
+    err('Этот телефон не умеет записывать с цветом — пишу без пресета. Обнови iOS/браузер.');
+  } else if(gradeOn()){
+    src = new MediaStream([...$('glc').captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
   }
+  recSrc = src;
   try{ recorder = new MediaRecorder(src, lastMime ? {mimeType:lastMime, videoBitsPerSecond:bps, audioBitsPerSecond:192000} : {}); }
   catch(e){ recorder = new MediaRecorder(src); }
   lastMime = recorder.mimeType || lastMime || 'video/mp4';
@@ -417,7 +523,7 @@ async function startRec(){
   recorder.start(1000);
   recStart = Date.now();
   $('rec').classList.add('on'); $('rec').disabled = false; $('recLbl').textContent = 'Стоп'; $('timer').classList.add('on');
-  $('flipBtn').disabled = true; $('backBtn').disabled = true;
+  $('flipBtn').disabled = true; $('backBtn').disabled = true; $('gradeBtn').disabled = true;
   tick = setInterval(()=>{ const s=Math.floor((Date.now()-recStart)/1000); $('timer').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }, 250);
   startVoice();
   setRun(true);
@@ -429,8 +535,9 @@ function finish(){
   lastBlob = new Blob(chunks, {type: lastMime.split(';')[0]});
   recorder = null;
   cancelAnimationFrame(cropRaf); cropCanvas = null;
+  if(recSrc && recSrc !== stream) recSrc.getVideoTracks().forEach(t=>t.stop()); recSrc = null;
   $('rec').classList.remove('on'); $('recLbl').textContent = 'Запись'; $('timer').classList.remove('on'); $('timer').textContent='00:00';
-  $('flipBtn').disabled = false; $('backBtn').disabled = false; $('paused').classList.add('hidden');
+  $('flipBtn').disabled = false; $('backBtn').disabled = false; $('gradeBtn').disabled = false; $('paused').classList.add('hidden');
   const [w,h] = outSize();
   $('result').src = URL.createObjectURL(lastBlob);
   $('resMeta').textContent = `${w}×${h} · ${dur} с · ${(lastBlob.size/1048576).toFixed(1)} МБ · ${lastMime.includes('mp4')?'MP4':'WebM'}`;
@@ -460,7 +567,7 @@ async function lockWake(on){
 }
 function show(id){
   ['edit','cam','done'].forEach(s => $(s).classList.toggle('hidden', s!==id));
-  if(id==='edit') document.querySelectorAll('.seg').forEach(el=>{ const k={fmtSeg:'fmt',camSeg:'facing',qSeg:'q'}[el.id]; el.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===String(S[k]))); });
+  if(id==='edit') document.querySelectorAll('.seg').forEach(el=>{ const k={fmtSeg:'fmt',camSeg:'facing',qSeg:'q',gradeSeg:'grade'}[el.id]; el.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===String(S[k]))); });
   lockWake(id==='cam');
 }
 $('goBtn').onclick = async ()=>{
@@ -470,7 +577,7 @@ $('goBtn').onclick = async ()=>{
   offset = 0; setRun(false);
   show('cam'); await openCam(); layoutPrompter();
 };
-$('backBtn').onclick = ()=>{ stopStream(); show('edit'); };
+$('backBtn').onclick = ()=>{ cancelAnimationFrame(glRaf); stopStream(); show('edit'); };
 $('flipBtn').onclick = async ()=>{ S.facing = S.facing==='user' ? 'environment' : 'user'; save(); await openCam(); };
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden && recorder) stopRec();
