@@ -99,6 +99,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 <!-- ======= ТЕКСТ И НАСТРОЙКИ ======= -->
 <section id="edit">
   <h1>🎬 <span>Суфлёр</span> <b>без водяного знака</b></h1>
+  <div id="inapp" class="hidden" style="background:#5a1d1d;border-radius:12px;padding:12px 14px;margin-bottom:12px">
+    ⚠️ Ссылка открыта внутри другого приложения (Telegram, Instagram) — тут камера может не работать.<br>
+    Нажми <b>⋯</b> или 🧭 вверху и выбери <b>«Открыть в Safari»</b> (на Android — «Открыть в Chrome»).</div>
   <div class="row">
     <select id="scriptSel" aria-label="Сценарий"></select>
     <button id="newBtn" title="Новый сценарий">＋</button>
@@ -246,6 +249,11 @@ $('pasteBtn').onclick = async () => {
   }catch(e){ err('Буфер недоступен — нажми в поле и вставь долгим тапом.'); }
 };
 renderList();
+(function(){
+  const ua = navigator.userAgent, iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+  const inApp = /Telegram|Instagram|FBAN|FBAV|VKClient|WhatsApp/i.test(ua) || (iOS && !/Safari\//.test(ua) && !navigator.standalone);
+  if(inApp) $('inapp').classList.remove('hidden');
+})();
 
 function err(msg){ const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),6000); }
 
@@ -283,6 +291,18 @@ async function openCam(){
   await v.play().catch(()=>{});
   applyGrade(); applyRing();
   setTimeout(checkFrame, 300);
+  setTimeout(() => checkAlive(my), 3000);
+}
+// сторож «картинка есть?»: камера открыта, а кадров нет
+let reviveTries = 0;
+function checkAlive(my){
+  if(my !== camSeq || $('cam').classList.contains('hidden')) return;
+  const v = $('video'), t = stream && stream.getVideoTracks()[0];
+  const ok = v.videoWidth > 0 && v.readyState >= 2 && t && t.readyState === 'live' && !t.muted;
+  if(ok){ reviveTries = 0; return; }
+  $('info').textContent = '⚠️ нет картинки с камеры'; $('info').classList.add('bad');
+  if(reviveTries++ < 1){ openCam(); return; }
+  err('Камера не даёт картинку. Закрой другие приложения с камерой (Teleprompter, Instagram, FaceTime), затем полностью закрой Суфлёр и открой снова. Если открыт из Telegram — открой в Safari.');
 }
 function stopStream(){ if(stream){ stream.getTracks().forEach(t=>{ t.onended = t.onmute = null; t.stop(); }); stream=null; } }
 // сторож камеры: если картинка пропала — чиним
@@ -473,6 +493,8 @@ function meter(v){
   for(let i=0;i<d.length;i+=4){ const L=(d[i]+d[i+1]+d[i+2])/3; if(L>8 && L<247){ r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++; } }
   if(!n) return;
   r/=n*255; g/=n*255; b/=n*255;
+  auto.meanL = 0.2126*r + 0.7152*g + 0.0722*b;
+  checkGLBlack();
   if(auto.raw[0] === 1 && auto.raw[1] === 1) auto.raw = [r,g,b];
   const mean = Math.max(0.02, 0.2126*r + 0.7152*g + 0.0722*b);
   // автосвет: тянем среднюю яркость к 0.42, только осветляем
@@ -482,6 +504,20 @@ function meter(v){
   auto.raw = auto.raw.map((x,i) => x + ([r,g,b][i]-x)*0.3);
   const tgt = wbGains(0.8);
   auto.wb = auto.wb.map((x,i) => x + (tgt[i]-x)*0.2);
+}
+// если камера светлая, а обработанный кадр чёрный — обработка на этом телефоне не работает
+let glBlack = 0;
+function checkGLBlack(){
+  if(!gl || post || recorder || !glOK || (auto.meanL||0) < 0.06) return;
+  const c = $('glc'), px = new Uint8Array(4); let sum = 0;
+  for(const [fx,fy] of [[.5,.5],[.3,.3],[.7,.7],[.3,.7],[.7,.3]]){
+    gl.readPixels(Math.floor(c.width*fx), Math.floor(c.height*fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px[0]+px[1]+px[2];
+  }
+  glBlack = sum < 15 ? glBlack + 1 : 0;
+  if(glBlack >= 3){
+    glOK = false; glBlack = 0; applyGrade();
+    err('Обработка цвета не работает на этом телефоне — показываю и пишу камеру без неё.');
+  }
 }
 function wbGains(k){
   const [r,g,b] = auto.raw, m = (r+g+b)/3;
