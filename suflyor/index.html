@@ -69,7 +69,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 #rec:disabled{opacity:.35}
 #recWrap{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#fff}
 #info.bad{background:#b3261e;color:#fff}
-#info{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:12px;color:#ddd;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
+#diag{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:6;background:rgba(0,0,0,.88);color:#9f9;font:11px/1.35 ui-monospace,Menlo,monospace;padding:10px;border-radius:10px;white-space:pre-wrap;max-height:60%;overflow:auto;user-select:text;-webkit-user-select:text}
+#info{pointer-events:auto;z-index:5;position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:12px;color:#ddd;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:14px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer.on{background:#e5322d}
 #countdown{position:absolute;inset:0;display:grid;place-items:center;font-size:140px;font-weight:800;color:var(--gold);text-shadow:0 4px 30px #000;pointer-events:none}
@@ -154,6 +155,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
   <div id="voiceTag" class="hidden">🎙 за голосом</div>
   <div id="speedHud"></div>
   <div id="info"></div>
+  <pre id="diag" class="hidden"></pre>
   <div id="timer">00:00</div>
   <div id="countdown" class="hidden"></div>
   <div id="rotate" class="hidden"><div id="rotateMsg"></div></div>
@@ -255,7 +257,11 @@ renderList();
   if(inApp) $('inapp').classList.remove('hidden');
 })();
 
-function err(msg){ const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),6000); }
+const LOG = [];
+function log(m){ LOG.push(new Date().toTimeString().slice(0,8)+' '+m); if(LOG.length > 15) LOG.shift(); }
+window.addEventListener('error', e => log('JS: '+e.message));
+window.addEventListener('unhandledrejection', e => log('JS: '+(e.reason && e.reason.message || e.reason)));
+function err(msg){ log('⚠ '+msg); const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),6000); }
 
 /* ---------- камера ---------- */
 let stream = null, recorder = null, chunks = [], recStart = 0, tick = null, wake = null, lastBlob = null, lastMime = '';
@@ -286,6 +292,7 @@ async function openCam(){
     return;
   }
   if(my !== camSeq){ st.getTracks().forEach(t=>t.stop()); return; }   // устаревший вызов
+  log('камера открыта #' + my);
   stream = st; watchCam(stream.getVideoTracks()[0]);
   const v = $('video'); v.srcObject = stream; v.classList.toggle('mirror', S.facing==='user');
   await v.play().catch(()=>{});
@@ -313,6 +320,7 @@ function watchCam(t){
   t.onunmute = () => $('info').classList.remove('bad');
 }
 async function camLost(t){
+  log('камера пропала: ' + (t.readyState === 'ended' ? 'остановлена' : 'заглушена'));
   if($('cam').classList.contains('hidden')) return;
   $('info').textContent = '⚠️ камера отключилась — включаю снова'; $('info').classList.add('bad');
   if(voiceOn){ stopVoice(); S.voice = false; save(); $('voice').checked = false;
@@ -515,7 +523,7 @@ function checkGLBlack(){
   }
   glBlack = sum < 15 ? glBlack + 1 : 0;
   if(glBlack >= 3){
-    glOK = false; glBlack = 0; applyGrade();
+    glOK = false; glBlack = 0; applyGrade(); log('обработка давала чёрный кадр → выключена');
     err('Обработка цвета не работает на этом телефоне — показываю и пишу камеру без неё.');
   }
 }
@@ -540,6 +548,30 @@ $('ringBtn').onclick = () => { S.ring = !S.ring; save(); applyRing(); hud(S.ring
 $('gradeBtn').onclick = () => { if(recorder) return; S.grade = {on:'room', room:'off', off:'on'}[S.grade] || 'on'; save(); applyGrade();
   hud('Цвет: ' + PRESET_NAME[S.grade]);
   if(S.grade !== 'off' && !glOK) err('Этот браузер не умеет обрабатывать цвет — пишу без пресета.'); };
+
+/* ---------- диагностика: тап по строке внизу слева ---------- */
+let diagT = 0;
+function diagText(){
+  const v = $('video'), t = stream && stream.getVideoTracks()[0], a = stream && stream.getAudioTracks()[0];
+  const st = t && t.getSettings ? t.getSettings() : {};
+  return [
+    'Суфлёр · диагностика (сделай скрин и пришли)',
+    navigator.userAgent,
+    'режим: ' + (navigator.standalone ? 'с экрана Домой' : 'в браузере') + (isDesktop ? ' · компьютер' : ''),
+    'камера: ' + (t ? `${t.readyState}${t.muted ? ' · ЗАГЛУШЕНА' : ''} · ${st.width||'?'}×${st.height||'?'} · ${st.facingMode||''}` : 'нет потока'),
+    'микрофон: ' + (a ? a.readyState + (a.muted ? ' · заглушён' : '') : 'нет'),
+    `видео: ${v.videoWidth}×${v.videoHeight} · readyState ${v.readyState} · ${v.paused ? 'пауза' : 'играет'}`,
+    `обработка: gl ${gl ? 'есть' : 'нет'} · glOK ${glOK} · показ ${!$('glc').classList.contains('hidden')} · пресет ${S.grade} · автосвет ${S.autoLight} · автобаланс ${S.autoWB}`,
+    `яркость кадра ${(auto.meanL||0).toFixed(2)} · captureStream ${!!$('glc').captureStream} · запись ${pickMime() || 'нет MediaRecorder'}`,
+    `голос ${S.voice} · формат ${S.fmt} · качество ${S.q}`,
+    '— события —', ...LOG
+  ].join('\n');
+}
+$('info').addEventListener('click', () => {
+  const d = $('diag'); d.classList.toggle('hidden'); clearInterval(diagT);
+  if(!d.classList.contains('hidden')){ const up = () => d.textContent = diagText(); up(); diagT = setInterval(up, 700); }
+});
+$('diag').addEventListener('click', () => { $('diag').classList.add('hidden'); clearInterval(diagT); });
 
 /* ---------- плашка: двигать и растягивать ---------- */
 const BOX_DEF = { v:{x:0, y:0, w:1, h:0.42}, h:{x:0.08, y:0.03, w:0.36, h:0.62} };
