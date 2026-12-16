@@ -15,8 +15,9 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Propisi;src:url(propisi.ttf) format('truetype');font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#3ba9f5,#0f2238);--card:light-dark(#fff,#1b3553);--ink:light-dark(#16324f,#f2f7ff);--sun:#ffc93c;--red:#ff5a4e;--ok:#2fbf71;--soft:light-dark(#e8f4fe,#24456a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -65,7 +66,7 @@ main{max-width:1100px;margin:auto;padding:12px 16px 40px}
 .go{background:var(--sun);color:#16324f;font-size:22px}
 .lvl button{min-height:44px;font-size:16px;background:var(--soft)}
 .hand{font-size:17px;font-weight:800;opacity:.85}.hand .hf{font-size:clamp(44px,8vw,64px);color:var(--red);vertical-align:middle;margin-left:6px}
-.hf{font-family:'Marck Script',cursive;font-size:22px;font-weight:400;letter-spacing:0}
+.hf{font-family:Propisi,cursive;font-size:26px;font-weight:400;letter-spacing:0}
 .lvl button[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .note{color:#fff;opacity:.85;font-size:14px;text-align:center;margin-top:18px}
 .pad{position:relative;width:100%;height:min(50vh,460px);min-height:260px;margin-top:12px;border-radius:22px;background:var(--soft);overflow:hidden}
@@ -201,19 +202,19 @@ function find(){
 }
 
 const WSETS={up:L.map(l=>l[0]),low:L.map(l=>l[0].toLowerCase()),dig:'0123456789'.split('')};
-const FONTS={print:'900 SZpx Nunito, system-ui, sans-serif',hand:'400 SZpx "Marck Script", cursive'};
+const FONTS={print:'900 SZpx Nunito, system-ui, sans-serif',hand:'400 SZpx Propisi, cursive'};
 function write(){
   if(wro)wro.disconnect();
-  const S=WSETS[wset];wi=(wi+S.length)%S.length;const ch=S[wi],hand=wstyle==='hand';
-  const name=wset==='dig'?'цифру '+NUM[+ch]:(wset==='up'?'большую ':'маленькую ')+(hand?'письменную ':'')+'букву '+L[wi][1];
+  const S=WSETS[wset];wi=(wi+S.length)%S.length;const hand=wstyle==='hand',noCap=hand&&wset==='up'&&'ЪЫЬ'.includes(S[wi]),ch=noCap?S[wi].toLowerCase():S[wi];
+  const name=wset==='dig'?'цифру '+NUM[+ch]:(noCap?'':wset==='up'?'большую ':'маленькую ')+(hand?'письменную ':'')+'букву '+L[wi][1];
   const tg=(list,cur,attr)=>list.map(([k,n])=>`<button data-${attr}="${k}" aria-pressed="${k===cur}">${n}</button>`).join('');
-  V.innerHTML=`<p class="q">Обведи пальцем по пунктиру</p>
+  V.innerHTML=`<p class="q">${hand?'Обведи пальцем по жёлтой дорожке':'Обведи пальцем по пунктиру'}</p>
   <div class="row lvl" style="margin-top:0">${tg([['print','Печатные'],['hand','Письменные']],wstyle,'s')}<span style="width:12px"></span>${tg(hand?[['up','А Б В'],['low','а б в'],['dig','1 2 3']].map(([k,n])=>[k,`<span class="hf">${n}</span>`]):[['up','А Б В'],['low','а б в'],['dig','1 2 3']],wset,'k')}</div>
   <div class="pad"><canvas id="guide"></canvas><canvas id="ink" aria-label="Поле для письма"></canvas></div>
   <div class="row"><button id="prev" aria-label="Предыдущая">←</button><button id="show">Покажи, как писать</button><button id="clear">Стереть</button><button class="go" id="done">Готово ✓</button><button id="again" aria-label="Послушать">🔊</button><button id="next" aria-label="Следующая">→</button></div>
   <div class="cheer" id="cheer"></div>`;
   const pad=V.querySelector('.pad'),g=$('#guide'),k=$('#ink'),gc=g.getContext('2d'),kc=k.getContext('2d',{willReadFrequently:true}),cheer=$('#cheer');
-  let drew=false,core=null,wide=null,W=0,H=0,fs=0,dpr=1,last=null,done=false,font='',y=0,anim=0,lines=null;
+  let bb=[0,0,0,0],drew=false,core=null,wide=null,W=0,H=0,fs=0,dpr=1,last=null,done=false,font='',y=0,anim=0,lines=null;
   const inkCol=()=>getComputedStyle(document.body).color;
   const ruling=()=>{
     if(!lines)return;const [top,xl,base,bot,step]=lines;gc.save();gc.strokeStyle=inkCol();gc.setLineDash([]);
@@ -224,9 +225,12 @@ function write(){
   };
   const paintGuide=ok=>{
     gc.clearRect(0,0,W,H);ruling();gc.font=font;gc.textAlign='center';gc.textBaseline='alphabetic';
-    gc.setLineDash([]);gc.fillStyle=ok?'rgba(47,191,113,.45)':'rgba(255,201,60,.35)';gc.fillText(ch,W/2,y);
-    gc.setLineDash(hand?[Math.max(4,fs*.022),Math.max(4,fs*.02)]:[Math.max(6,fs*.035),Math.max(5,fs*.03)]);
-    gc.lineWidth=Math.max(2,fs*(hand?.008:.012));gc.strokeStyle=inkCol();gc.strokeText(ch,W/2,y);
+    gc.setLineDash([]);const fill=ok?'rgba(47,191,113,.45)':'rgba(255,201,60,.45)';
+    if(hand){gc.lineJoin=gc.lineCap='round';gc.lineWidth=Math.max(14,fs*.075);gc.strokeStyle=fill;gc.strokeText(ch,W/2,y);
+      gc.fillStyle=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme:dark)').matches)?'#b9c4ff':'#3a3c9c';gc.fillText(ch,W/2,y);return}
+    gc.fillStyle=fill;gc.fillText(ch,W/2,y);
+    gc.setLineDash([Math.max(6,fs*.035),Math.max(5,fs*.03)]);
+    gc.lineWidth=Math.max(2,fs*.012);gc.strokeStyle=inkCol();gc.strokeText(ch,W/2,y);
   };
   const setup=()=>{
     cancelAnimationFrame(anim);
@@ -234,14 +238,14 @@ function write(){
     for(const c of [g,k]){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);c.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}
     const F=sz=>FONTS[wstyle].replace('SZ',sz);
     gc.font=F(100);const cap=gc.measureText('Н').actualBoundingBoxAscent/100,xh=gc.measureText('х').actualBoundingBoxAscent/100;
-    if(hand){fs=H*.46/cap;y=H*.7}else fs=H*.8;
+    if(hand){fs=H*.56/cap;y=H*.76}else fs=H*.8;
     font=F(fs);gc.font=font;let m=gc.measureText(ch);
     if(m.width>W*.8){fs*=W*.8/m.width;font=F(fs);gc.font=font;m=gc.measureText(ch)}
     if(hand){lines=[y-cap*fs,y-xh*fs,y,y+xh*fs*.95,xh*fs*.75]}else{lines=null;y=H/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2}
-    const brush=hand?Math.max(10,fs*.07):Math.max(14,fs*.1);
+    const brush=hand?Math.max(12,fs*.06):Math.max(14,fs*.1);
     const mk=extra=>{const mc=document.createElement('canvas');mc.width=W;mc.height=H;const x=mc.getContext('2d');
       x.font=font;x.textAlign='center';x.fillText(ch,W/2,y);if(extra){x.lineWidth=extra;x.lineJoin='round';x.strokeText(ch,W/2,y)}return x.getImageData(0,0,W,H).data};
-    core=mk(0);wide=mk(brush*(hand?1.1:.6));
+    core=mk(hand?Math.max(3,fs*.015):0);bb=[W,H,0,0];for(let yy=0;yy<H;yy+=2)for(let xx=0;xx<W;xx+=2)if(core[(yy*W+xx)*4+3]>128){bb[0]=Math.min(bb[0],xx);bb[1]=Math.min(bb[1],yy);bb[2]=Math.max(bb[2],xx);bb[3]=Math.max(bb[3],yy)}wide=mk(hand?brush*1.8:brush*.6);
     done=false;paintGuide(false);
     kc.lineCap=kc.lineJoin='round';kc.lineWidth=brush;kc.strokeStyle=kc.fillStyle='#ff5a4e';
   };
@@ -253,7 +257,7 @@ function write(){
     return{cov:cov/(n||1),out:out/(ink||1),ink};
   };
   const win=()=>{done=true;paintGuide(true);kc.save();kc.globalCompositeOperation='source-in';kc.fillStyle='#2fbf71';kc.fillRect(0,0,W,H);kc.restore();addStar();const p=pick(PRAISE);cheer.textContent=p+' ★';say(`${p} Ты написал ${name}.`);setTimeout(()=>{if(tab==='write'&&V.contains(pad)){wi++;write()}},2600)};
-  const need=.6;
+  const need=hand?.7:.6;
   const check=final=>{
     if(done||!core)return;const r=score();
     if(r.cov>=need&&r.out<=.4)return win();
@@ -263,11 +267,11 @@ function write(){
   };
   const show=()=>{
     cancelAnimationFrame(anim);kc.clearRect(0,0,W,H);drew=false;done=false;cheer.textContent='Смотри, как пишется';
-    gc.font=font;const m=gc.measureText(ch),x0=W/2-m.actualBoundingBoxLeft,x1=W/2+m.actualBoundingBoxRight,top=y-m.actualBoundingBoxAscent,bot=y+m.actualBoundingBoxDescent;
+    const [x0,top,x1,bot]=bb;
     const sl=hand?(bot-top)/Math.tan(65*Math.PI/180):0,T=2800,t0=performance.now();
     const step=now=>{const t=Math.min(1,(now-t0)/T),e=t<.5?2*t*t:1-((-2*t+2)**2)/2,fx=x0-sl+(x1-x0+sl*2)*e;
       paintGuide(false);gc.save();gc.beginPath();gc.moveTo(0,0);gc.lineTo(fx+sl,top-2);gc.lineTo(fx,bot+2);gc.lineTo(0,H);gc.closePath();gc.clip();
-      gc.font=font;gc.textAlign='center';gc.fillStyle='#ff5a4e';gc.fillText(ch,W/2,y);gc.restore();
+      gc.font=font;gc.textAlign='center';gc.fillStyle=gc.strokeStyle='#ff5a4e';gc.fillText(ch,W/2,y);if(hand){gc.lineJoin=gc.lineCap='round';gc.lineWidth=Math.max(5,fs*.03);gc.strokeText(ch,W/2,y)}gc.restore();
       if(t<1){gc.save();gc.fillStyle='#16324f';gc.beginPath();gc.arc(fx+sl*.5,(top+bot)/2,Math.max(6,fs*.025),0,7);gc.fill();gc.restore();anim=requestAnimationFrame(step)}
       else setTimeout(()=>{if(V.contains(pad)&&!done&&!drew){paintGuide(false);cheer.textContent='Теперь ты!';say('Теперь ты')}},900)};
     anim=requestAnimationFrame(step);say('Смотри, как пишется '+name);
@@ -286,7 +290,7 @@ function write(){
   V.querySelectorAll('#view [data-s]').forEach(b=>b.onclick=()=>{wstyle=b.dataset.s;try{localStorage.setItem('abc-wstyle',wstyle)}catch(e){}write()});
   setup();
   wro=new ResizeObserver(()=>{if(pad.clientWidth!==W||pad.clientHeight!==H)setup()});wro.observe(pad);
-  try{Promise.all([document.fonts.load('900 100px Nunito'),document.fonts.load('400 100px "Marck Script"','Аа')]).then(()=>{if(V.contains(pad)&&!done&&!drew)setup()})}catch(e){}
+  try{Promise.all([document.fonts.load('900 100px Nunito'),document.fonts.load('400 100px Propisi','Аа')]).then(()=>{if(V.contains(pad)&&!done&&!drew)setup()})}catch(e){}
   say('Обведи '+name);
 }
 
@@ -296,7 +300,7 @@ function go(id){tab=id;$('#tabs').innerHTML=TABS.map(([k,n])=>`<button data-t="$
   VIEWS[tab]();}
 showStars();
 go('letters');
-try{document.fonts.load('400 40px "Marck Script"','АаБбВв0123')}catch(e){}
+try{document.fonts.load('400 40px Propisi','АаБбВв0123')}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
