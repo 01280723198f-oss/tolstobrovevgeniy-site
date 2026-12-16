@@ -251,7 +251,10 @@ $('pasteBtn').onclick = async () => {
   }catch(e){ err('Буфер недоступен — нажми в поле и вставь долгим тапом.'); }
 };
 renderList();
+const IOS_MAJOR = +((navigator.userAgent.match(/OS (\d+)_\d+.* like Mac OS X/) || [])[1] || 0);
+const OLD_IOS_PWA = IOS_MAJOR > 0 && IOS_MAJOR < 17 && navigator.standalone;
 (function(){
+  if(OLD_IOS_PWA){ const b = $('inapp'); b.innerHTML = '⚠️ У тебя iOS ' + IOS_MAJOR + ': с иконки на экране «Домой» камера тут не работает (ошибка iOS, исправлена в iOS 17).<br>Открой <b>в Safari</b>: tolstobrovevgeniy.ru/suflyor — во вкладке Safari эта ошибка обычно не мешает. Лучше всего — обновить iOS.'; b.classList.remove('hidden'); }
   const ua = navigator.userAgent, iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
   const inApp = /Telegram|Instagram|FBAN|FBAV|VKClient|WhatsApp/i.test(ua) || (iOS && !/Safari\//.test(ua) && !navigator.standalone);
   if(inApp) $('inapp').classList.remove('hidden');
@@ -308,7 +311,8 @@ function checkAlive(my){
   const ok = v.videoWidth > 0 && v.readyState >= 2 && t && t.readyState === 'live' && !t.muted;
   if(ok){ reviveTries = 0; return; }
   $('info').textContent = '⚠️ нет картинки с камеры'; $('info').classList.add('bad');
-  if(reviveTries++ < 1){ openCam(); return; }
+  if(t && t.muted && reviveTries === 0){ reviveTries++; setTimeout(() => checkAlive(my), 3000); return; } // медленный старт — ждём ещё
+  if(reviveTries++ < 2){ openCam(); return; }
   err('Камера не даёт картинку. Закрой другие приложения с камерой (Teleprompter, Instagram, FaceTime), затем полностью закрой Суфлёр и открой снова. Если открыт из Telegram — открой в Safari.');
 }
 function stopStream(){ if(stream){ stream.getTracks().forEach(t=>{ t.onended = t.onmute = null; t.stop(); }); stream=null; } }
@@ -316,12 +320,20 @@ function stopStream(){ if(stream){ stream.getTracks().forEach(t=>{ t.onended = t
 function watchCam(t){
   if(!t) return;
   t.onended = () => camLost(t);
-  t.onmute  = () => setTimeout(() => { if(t.muted) camLost(t); }, 700);
+  t.onmute  = () => setTimeout(() => { if(t.muted && $('video').readyState < 2) camLost(t); }, 3000);
   t.onunmute = () => $('info').classList.remove('bad');
 }
+let lostTimes = [];
 async function camLost(t){
   log('камера пропала: ' + (t.readyState === 'ended' ? 'остановлена' : 'заглушена'));
   if($('cam').classList.contains('hidden')) return;
+  const now = Date.now(); lostTimes = lostTimes.filter(x => now - x < 20000); lostTimes.push(now);
+  if(lostTimes.length > 2 && !recorder){
+    $('info').textContent = '⚠️ iOS глушит камеру'; $('info').classList.add('bad');
+    err(OLD_IOS_PWA ? 'На iOS 16 камера с экрана «Домой» не работает. Открой ссылку в обычном Safari (не с иконки) — там она обычно работает.'
+                    : 'Система глушит камеру. Закрой другие приложения с камерой, полностью закрой Суфлёр и открой снова.');
+    log('перезапуски остановлены'); return;
+  }
   $('info').textContent = '⚠️ камера отключилась — включаю снова'; $('info').classList.add('bad');
   if(voiceOn){ stopVoice(); S.voice = false; save(); $('voice').checked = false;
     err('На этом телефоне прокрутка за голосом отключает камеру — выключила её. Текст едет с обычной скоростью.'); }
