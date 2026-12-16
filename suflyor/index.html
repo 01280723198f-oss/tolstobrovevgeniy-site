@@ -43,14 +43,18 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 .tip{color:var(--mute);font-size:13px;margin:12px 2px}
 
 /* ---------- экран камеры ---------- */
-#cam{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;background:#000;overflow:hidden}
+#cam{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;background:#000;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #video.mirror,#glc.mirror{transform:scaleX(-1)}
 #glc{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .sub{display:block;color:var(--mute);font-size:12px;font-weight:400;margin-top:2px}
-#prompter{position:absolute;left:0;right:0;top:0;height:42%;overflow:hidden;touch-action:none;
-  background:linear-gradient(rgba(0,0,0,.72) 70%,rgba(0,0,0,0));padding-top:env(safe-area-inset-top)}
-@media (orientation:landscape){#prompter{left:12%;right:12%;height:46%}}
+#pbox{position:absolute;z-index:2}
+#prompter{position:absolute;inset:0;overflow:hidden;touch-action:none;border-radius:18px;background:rgba(0,0,0,.6)}
+#pbox.full #prompter{border-radius:0;background:linear-gradient(rgba(0,0,0,.72) 70%,rgba(0,0,0,0))}
+.hdl{position:absolute;width:44px;height:44px;border-radius:12px;background:rgba(24,23,28,.9);color:#fff;display:grid;place-items:center;font-size:22px;touch-action:none;z-index:3;user-select:none;-webkit-user-select:none;cursor:grab}
+#moveH{left:-8px;top:50%;margin-top:-22px}
+#sizeH{right:-8px;bottom:-8px;cursor:nwse-resize}
+#ptext.center{text-align:center}
 #ptext{position:relative;padding:0 22px 60vh;white-space:pre-wrap;font-weight:600;line-height:1.35;will-change:transform;text-shadow:0 1px 3px #000}
 #ptext.flip{transform-origin:center}
 #marker{position:absolute;left:6px;width:10px;height:10px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:10px solid var(--gold)}
@@ -63,6 +67,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 #rec.on i{width:28px;height:28px;border-radius:6px}
 #rec:disabled{opacity:.35}
 #recWrap{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#fff}
+#info.bad{background:#b3261e;color:#fff}
 #info{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:12px;color:#ddd;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:14px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer.on{background:#e5322d}
@@ -119,9 +124,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <label>Прокрутка за голосом (бета): текст едет, пока говоришь <input type="checkbox" id="voice"></label>
     <label>Сетка и безопасная зона Reels <input type="checkbox" id="grid1"></label>
     <label>Отсчёт 3 секунды перед записью <input type="checkbox" id="cd"></label>
+    <label>Текст по центру плашки <input type="checkbox" id="ctr"></label>
     <label>Зеркалить текст (для стекла-суфлёра) <input type="checkbox" id="mir"></label>
   </div>
-  <p class="tip">Во время записи: тап по тексту — пауза/продолжить, проведи пальцем — перемотать. Кнопки «−/＋» меняют скорость. В режиме «за голосом» текст ждёт тебя сам, а прочитанное тускнеет. Текст суфлёра в видео не попадает: пишется чистая камера со звуком.</p>
+  <p class="tip">Во время записи: тап по тексту — пауза/продолжить, проведи пальцем — перемотать. Плашку с текстом можно двигать за ✥ и растягивать за ⤡ — удобно для YouTube, чтобы текст стоял у камеры. Кнопки «−/＋» меняют скорость. В режиме «за голосом» текст ждёт тебя сам, а прочитанное тускнеет. Текст суфлёра в видео не попадает: пишется чистая камера со звуком.</p>
   <p class="tip">Нажми «Записать видео» внизу — откроется камера, там красная кнопка «Запись». На компьютере: 16:9 пишется с веб-камеры как есть, 9:16 вырезается из центра кадра. Горизонталь на телефоне: выключи блокировку поворота экрана и поверни телефон. Совет: поставь на экран «Домой» — откроется как приложение на весь экран.</p>
   <button class="go" id="goBtn">🎥 Записать видео →</button>
 </section>
@@ -131,7 +137,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
   <video id="video" playsinline autoplay muted></video>
   <canvas id="glc" class="hidden"></canvas>
   <div id="grid" class="hidden"><div class="l" style="left:33.33%;top:0;bottom:0;width:1px"></div><div class="l" style="left:66.66%;top:0;bottom:0;width:1px"></div><div class="l" style="top:33.33%;left:0;right:0;height:1px"></div><div class="l" style="top:66.66%;left:0;right:0;height:1px"></div><div class="safe"><span>безопасная зона Reels</span></div></div>
-  <div id="prompter"><div id="marker"></div><div id="ptext"></div><div id="paused" class="hidden">пауза</div></div>
+  <div id="pbox"><div id="prompter"><div id="marker"></div><div id="ptext"></div><div id="paused" class="hidden">пауза</div></div>
+    <div class="hdl" id="moveH" title="Двигать плашку (двойной тап — вернуть на место)">✥</div><div class="hdl" id="sizeH" title="Размер плашки">⤡</div></div>
   <div id="voiceTag" class="hidden">🎙 за голосом</div>
   <div id="speedHud"></div>
   <div id="info"></div>
@@ -169,7 +176,7 @@ const $ = id => document.getElementById(id);
 const LS = 'suflyor.v1';
 
 /* ---------- состояние ---------- */
-const def = {scripts:[{id:Date.now(),text:''}], cur:0, fmt:'v', facing:'user', q:'1080', speed:8, size:36, cd:true, mir:false, voice:false, grid:true, grade:'on'};
+const def = {scripts:[{id:Date.now(),text:''}], cur:0, fmt:'v', facing:'user', q:'1080', speed:8, size:36, cd:true, mir:false, voice:false, grid:true, grade:'on', ctr:false, box:null};
 let S; try{ S = Object.assign({}, def, JSON.parse(localStorage.getItem(LS)||'{}')); }catch(e){ S = {...def}; }
 if(!S.scripts.length) S.scripts = [{id:Date.now(),text:''}];
 if(S.cur >= S.scripts.length) S.cur = 0;
@@ -201,6 +208,7 @@ $('speed').oninput = e => { S.speed = +e.target.value; save(); };
 $('size').oninput  = e => { S.size  = +e.target.value; save(); };
 $('cd').onchange   = e => { S.cd = e.target.checked; save(); };
 $('mir').onchange  = e => { S.mir = e.target.checked; save(); };
+$('ctr').checked = S.ctr; $('ctr').onchange = e => { S.ctr = e.target.checked; save(); };
 $('voice').checked = S.voice; $('grid1').checked = S.grid;
 $('voice').onchange = e => { S.voice = e.target.checked; save();
   if(S.voice && !(window.SpeechRecognition||window.webkitSpeechRecognition)) err('Этот браузер не распознаёт речь — текст поедет с обычной скоростью. На iPhone нужен Safari, на Android — Chrome.'); };
@@ -231,25 +239,61 @@ const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
 const cropV = () => { const [w,h] = frameSize(); return S.fmt === 'v' && w > h; };
 let cropCanvas = null, cropRaf = 0, recSrc = null;
 
-async function openCam(){
-  stopStream();
+// одна камера за раз: iPhone гасит прошлую камеру, если открыть вторую
+let camSeq = 0, camP = null;
+const videoConstraints = () => {
   const long = S.q === '2160' ? 3840 : 1920, short = S.q === '2160' ? 2160 : 1080;
-  const p = isDesktop ? false : isPortrait();
+  const p = isDesktop ? false : isPortrait(); camP = p;
+  return { facingMode:S.facing, width:{ideal: p?short:long}, height:{ideal: p?long:short}, frameRate:{ideal:30} };
+};
+async function openCam(){
+  const my = ++camSeq;
+  stopStream();
+  let st;
   try{
-    stream = await navigator.mediaDevices.getUserMedia({
-      video:{ facingMode:S.facing, width:{ideal: p?short:long}, height:{ideal: p?long:short}, frameRate:{ideal:30} },
+    st = await navigator.mediaDevices.getUserMedia({
+      video: videoConstraints(),
       audio:{ echoCancellation:false, noiseSuppression:true, autoGainControl:true }
     });
   }catch(e){
-    err(e.name==='NotAllowedError' ? 'Нет доступа к камере/микрофону. Разреши в настройках браузера и обнови страницу.' : 'Камера не открылась: '+e.message);
+    if(my === camSeq) err(e.name==='NotAllowedError' ? 'Нет доступа к камере/микрофону. Разреши в настройках браузера и обнови страницу.' : 'Камера не открылась: '+e.message);
     return;
   }
+  if(my !== camSeq){ st.getTracks().forEach(t=>t.stop()); return; }   // устаревший вызов
+  stream = st; watchCam(stream.getVideoTracks()[0]);
   const v = $('video'); v.srcObject = stream; v.classList.toggle('mirror', S.facing==='user');
   await v.play().catch(()=>{});
   applyGrade();
   setTimeout(checkFrame, 300);
 }
-function stopStream(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } }
+function stopStream(){ if(stream){ stream.getTracks().forEach(t=>{ t.onended = t.onmute = null; t.stop(); }); stream=null; } }
+// сторож камеры: если картинка пропала — чиним
+function watchCam(t){
+  if(!t) return;
+  t.onended = () => camLost(t);
+  t.onmute  = () => setTimeout(() => { if(t.muted) camLost(t); }, 700);
+  t.onunmute = () => $('info').classList.remove('bad');
+}
+async function camLost(t){
+  if($('cam').classList.contains('hidden')) return;
+  $('info').textContent = '⚠️ камера отключилась — включаю снова'; $('info').classList.add('bad');
+  if(voiceOn){ stopVoice(); S.voice = false; save(); $('voice').checked = false;
+    err('На этом телефоне прокрутка за голосом отключает камеру — выключила её. Текст едет с обычной скоростью.'); }
+  if(!recorder){ setTimeout(openCam, 300); return; }
+  // идёт запись через обработку цвета: подменяем только картинку, звук и запись не трогаем
+  if(recSrc && recSrc !== stream){
+    try{
+      const nv = await navigator.mediaDevices.getUserMedia({ video: videoConstraints() });
+      const nt = nv.getVideoTracks()[0]; watchCam(nt);
+      t.onended = t.onmute = null; try{ t.stop(); }catch(e){}
+      stream.removeTrack(t); stream.addTrack(nt);
+      $('video').srcObject = new MediaStream([nt]); await $('video').play().catch(()=>{});
+      $('info').classList.remove('bad');
+    }catch(e){ err('Камера не вернулась: '+e.message); }
+  } else {
+    err('Камера отключилась во время записи. Останови запись и сними дубль ещё раз.');
+  }
+}
 
 function frameSize(){
   const v = $('video');
@@ -287,8 +331,15 @@ function placeGrid(){
 }
 $('video').addEventListener('loadedmetadata', checkFrame);
 $('video').addEventListener('resize', checkFrame);
-window.addEventListener('orientationchange', ()=> setTimeout(()=>{ if(!recorder && !$('cam').classList.contains('hidden')) openCam(); layoutPrompter(); }, 400));
-window.matchMedia('(orientation: portrait)').addEventListener('change', ()=> setTimeout(()=>{ if(!recorder && !$('cam').classList.contains('hidden')) openCam(); layoutPrompter(); }, 400));
+// поворот: один перезапуск камеры и только если ориентация правда сменилась
+let rotT = 0;
+const onRotate = () => { clearTimeout(rotT); rotT = setTimeout(() => {
+  if($('cam').classList.contains('hidden')) return;
+  layoutPrompter();
+  if(!recorder && !isDesktop && camP !== isPortrait()) openCam();
+}, 450); };
+window.addEventListener('orientationchange', onRotate);
+window.matchMedia('(orientation: portrait)').addEventListener('change', onRotate);
 
 /* ---------- цвет камеры (WebGL) ---------- */
 // Пресет со скринов. Шкала как в редакторах: −100…+100
@@ -382,6 +433,34 @@ $('gradeBtn').onclick = () => { if(recorder) return; S.grade = S.grade === 'on' 
   hud(gradeOn() ? 'Цвет: пресет' : 'Цвет: без обработки');
   if(S.grade === 'on' && !glOK) err('Этот браузер не умеет обрабатывать цвет — пишу без пресета.'); };
 
+/* ---------- плашка: двигать и растягивать ---------- */
+const BOX_DEF = { v:{x:0, y:0, w:1, h:0.42}, h:{x:0.08, y:0.03, w:0.36, h:0.62} };
+// плашка не заходит под панель кнопок
+const maxBottom = () => { const t = $('bar').getBoundingClientRect().top; return t > 0 ? (t - 6) / innerHeight : 0.8; };
+const boxKey = () => isPortrait() ? 'v' : 'h';
+function curBox(){ S.box = S.box || {}; return S.box[boxKey()] || {...BOX_DEF[boxKey()]}; }
+function placeBox(){
+  const b = curBox(), W = innerWidth, H = innerHeight, el = $('pbox');
+  const mb = maxBottom(); if(b.y + b.h > mb){ b.h = Math.max(0.15, mb - b.y); if(b.y + b.h > mb) b.y = Math.max(0, mb - b.h); }
+  Object.assign(el.style, {left:b.x*W+'px', top:b.y*H+'px', width:b.w*W+'px', height:b.h*H+'px'});
+  el.classList.toggle('full', b.w > 0.97 && b.x < 0.02 && b.y < 0.02);
+  $('prompter').style.paddingTop = (b.y < 0.02) ? 'env(safe-area-inset-top)' : '0';
+  $('ptext').classList.toggle('center', !!S.ctr);
+}
+function dragHandle(id, apply){
+  const h = $(id); let st = null, lastTap = 0;
+  h.addEventListener('pointerdown', e => { e.stopPropagation(); h.setPointerCapture(e.pointerId);
+    st = {x:e.clientX, y:e.clientY, b:{...curBox()}}; });
+  h.addEventListener('pointermove', e => { if(!st) return;
+    const b = apply(st.b, (e.clientX-st.x)/innerWidth, (e.clientY-st.y)/innerHeight);
+    S.box[boxKey()] = b; placeBox(); layoutPrompter(); if(voiceOn) goWord(wIdx); });
+  h.addEventListener('pointerup', e => { st = null; save();
+    const now = Date.now(); if(id === 'moveH' && now - lastTap < 350){ delete S.box[boxKey()]; save(); placeBox(); layoutPrompter(); } lastTap = now; });
+}
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+dragHandle('moveH', (b,dx,dy) => ({...b, x:clamp(b.x+dx, 0, 1-b.w), y:clamp(b.y+dy, 0, maxBottom()-b.h)}));
+dragHandle('sizeH', (b,dx,dy) => ({...b, w:clamp(b.w+dx, 0.2, 1-b.x), h:clamp(b.h+dy, 0.15, maxBottom()-b.y)}));
+
 /* ---------- суфлёр ---------- */
 let offset = 0, running = false, lastT = 0, maxOff = 0, markY = 0;
 let words = [], wIdx = 0, target = 0, voiceOn = false, rec2 = null, consumed = {};
@@ -440,6 +519,7 @@ function startVoice(){
 }
 function stopVoice(){ voiceOn = false; $('voiceTag').classList.add('hidden'); if(rec2){ rec2.onend = null; try{ rec2.stop(); }catch(e){} rec2 = null; } }
 function layoutPrompter(){
+  placeBox();
   const pt = $('ptext');
   pt.style.fontSize = S.size + 'px';
   const box = $('prompter').getBoundingClientRect();
