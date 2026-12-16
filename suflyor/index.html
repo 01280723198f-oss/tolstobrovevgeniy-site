@@ -43,7 +43,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 .tip{color:var(--mute);font-size:13px;margin:12px 2px}
 
 /* ---------- экран камеры ---------- */
-#cam{position:fixed;inset:0;background:#000;overflow:hidden}
+#cam{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;background:#000;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #video.mirror{transform:scaleX(-1)}
 #prompter{position:absolute;left:0;right:0;top:0;height:42%;overflow:hidden;touch-action:none;
@@ -53,18 +53,19 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 #ptext.flip{transform-origin:center}
 #marker{position:absolute;left:6px;width:10px;height:10px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-left:10px solid var(--gold)}
 #paused{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 8px);font-size:12px;background:rgba(0,0,0,.6);padding:3px 8px;border-radius:8px;color:var(--gold)}
-#bar{position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65))}
+#bar{z-index:4;position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65))}
 #bar .side{display:flex;gap:8px;align-items:center}
 #bar button{background:rgba(40,38,44,.85);min-width:46px;height:46px;padding:0 12px;font-size:15px}
 #bar #rec{width:74px;height:74px;min-width:74px;border-radius:50%;background:transparent!important;border:4px solid #fff!important;padding:0!important;display:grid;place-items:center}
 #rec i{display:block;width:56px;height:56px;border-radius:50%;background:#e5322d;transition:.2s}
 #rec.on i{width:28px;height:28px;border-radius:6px}
 #rec:disabled{opacity:.35}
+#recWrap{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:#fff}
 #info{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:12px;color:#ddd;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 100px);font-size:14px;font-variant-numeric:tabular-nums;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:8px}
 #timer.on{background:#e5322d}
 #countdown{position:absolute;inset:0;display:grid;place-items:center;font-size:140px;font-weight:800;color:var(--gold);text-shadow:0 4px 30px #000;pointer-events:none}
-#rotate{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;background:rgba(23,22,26,.92);font-size:20px}
+#rotate{position:absolute;left:16px;right:16px;top:50%;transform:translateY(-50%);text-align:center;padding:18px;border-radius:16px;background:rgba(23,22,26,.92);font-size:18px;z-index:3}
 #rotate small{display:block;color:var(--mute);font-size:14px;margin-top:10px}
 #ptext .w.read{opacity:.4}
 #grid{position:absolute;pointer-events:none}
@@ -116,8 +117,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <label>Зеркалить текст (для стекла-суфлёра) <input type="checkbox" id="mir"></label>
   </div>
   <p class="tip">Во время записи: тап по тексту — пауза/продолжить, проведи пальцем — перемотать. Кнопки «−/＋» меняют скорость. В режиме «за голосом» текст ждёт тебя сам, а прочитанное тускнеет. Текст суфлёра в видео не попадает: пишется чистая камера со звуком.</p>
-  <p class="tip">Горизонталь: выключи блокировку поворота экрана и поверни телефон. Совет: поставь на экран «Домой» — откроется как приложение на весь экран.</p>
-  <button class="go" id="goBtn">К записи →</button>
+  <p class="tip">Нажми «Записать видео» внизу — откроется камера, там красная кнопка «Запись». На компьютере: 16:9 пишется с веб-камеры как есть, 9:16 вырезается из центра кадра. Горизонталь на телефоне: выключи блокировку поворота экрана и поверни телефон. Совет: поставь на экран «Домой» — откроется как приложение на весь экран.</p>
+  <button class="go" id="goBtn">🎥 Записать видео →</button>
 </section>
 
 <!-- ======= КАМЕРА ======= -->
@@ -136,7 +137,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
       <button id="backBtn" aria-label="Назад к тексту">✕</button>
       <button id="flipBtn" aria-label="Сменить камеру">⟲</button>
     </div>
-    <button id="rec" aria-label="Запись"><i></i></button>
+    <div id="recWrap"><button id="rec" aria-label="Запись"><i></i></button><span id="recLbl">Запись</span></div>
     <div class="side">
       <button id="slowBtn" aria-label="Медленнее">−</button>
       <button id="fastBtn" aria-label="Быстрее">＋</button>
@@ -217,12 +218,16 @@ function err(msg){ const e=$('err'); e.textContent=msg; e.classList.remove('hidd
 
 /* ---------- камера ---------- */
 let stream = null, recorder = null, chunks = [], recStart = 0, tick = null, wake = null, lastBlob = null, lastMime = '';
+const isDesktop = matchMedia('(pointer: fine)').matches && !('ontouchstart' in window) && !navigator.maxTouchPoints;
 const isPortrait = () => window.matchMedia('(orientation: portrait)').matches;
+// на компьютере вертикаль 9:16 вырезаем из центра кадра веб-камеры
+const cropV = () => { const [w,h] = frameSize(); return S.fmt === 'v' && w > h; };
+let cropCanvas = null, cropRaf = 0;
 
 async function openCam(){
   stopStream();
   const long = S.q === '2160' ? 3840 : 1920, short = S.q === '2160' ? 2160 : 1080;
-  const p = isPortrait();
+  const p = isDesktop ? false : isPortrait();
   try{
     stream = await navigator.mediaDevices.getUserMedia({
       video:{ facingMode:S.facing, width:{ideal: p?short:long}, height:{ideal: p?long:short}, frameRate:{ideal:30} },
@@ -243,14 +248,15 @@ function frameSize(){
   if(v.videoWidth) return [v.videoWidth, v.videoHeight];
   const s = stream && stream.getVideoTracks()[0]?.getSettings(); return s ? [s.width||0, s.height||0] : [0,0];
 }
+function outSize(){ const [w,h] = frameSize(); return cropV() ? [Math.round(h*9/16/2)*2, h] : [w,h]; }
 function checkFrame(){
   const [w,h] = frameSize();
-  if(w && h) $('info').textContent = `${w}×${h}` + (S.facing==='user' ? ' · фронт' : ' · основная');
+  if(w && h){ const [ow,oh] = outSize(); $('info').textContent = `${ow}×${oh}` + (cropV() ? ' · вертикаль из центра' : '') + (S.facing==='user' ? ' · фронт' : ' · основная'); }
   if(recorder) return;
   const wantV = S.fmt === 'v';
   const okOrient = wantV ? isPortrait() : !isPortrait();
   const okFrame = !w || !h || (wantV ? h >= w : w >= h);
-  const ok = okOrient && okFrame;
+  const ok = isDesktop || okOrient;
   $('rotate').classList.toggle('hidden', ok);
   placeGrid();
   $('rec').disabled = !ok;
@@ -260,11 +266,16 @@ function checkFrame(){
 }
 function placeGrid(){
   const g = $('grid'), [w,h] = frameSize();
-  g.classList.toggle('hidden', !S.grid || !w);
+  const crop = w && cropV();
+  g.classList.toggle('hidden', !w || (!S.grid && !crop));
   if(!w) return;
-  const W = innerWidth, H = innerHeight, k = Math.min(W/w, H/h), dw = w*k, dh = h*k;
-  Object.assign(g.style, {left:(W-dw)/2+'px', top:(H-dh)/2+'px', width:dw+'px', height:dh+'px'});
-  g.querySelector('.safe').style.display = h > w ? '' : 'none';
+  const W = innerWidth, H = innerHeight, k = Math.min(W/w, H/h);
+  let dw = w*k, dh = h*k;
+  if(crop) dw = dh*9/16;
+  Object.assign(g.style, {left:(W-dw)/2+'px', top:(H-dh)/2+'px', width:dw+'px', height:dh+'px',
+    boxShadow: crop ? '0 0 0 9999px rgba(0,0,0,.6)' : 'none'});
+  g.querySelectorAll('.l').forEach(l=>l.style.display = S.grid ? '' : 'none');
+  g.querySelector('.safe').style.display = (S.grid && (h > w || crop)) ? '' : 'none';
 }
 $('video').addEventListener('loadedmetadata', checkFrame);
 $('video').addEventListener('resize', checkFrame);
@@ -386,17 +397,26 @@ async function startRec(){
   $('rec').disabled = true;
   await countdown();
   lastMime = pickMime();
-  const [w,h] = frameSize();
+  const [w,h] = outSize();
   const bps = (w*h >= 3840*2160*0.9) ? 30e6 : 10e6;
-  try{ recorder = new MediaRecorder(stream, lastMime ? {mimeType:lastMime, videoBitsPerSecond:bps, audioBitsPerSecond:192000} : {}); }
-  catch(e){ recorder = new MediaRecorder(stream); }
+  let src = stream;
+  if(cropV()){
+    const v = $('video'), [fw,fh] = frameSize();
+    cropCanvas = document.createElement('canvas'); cropCanvas.width = w; cropCanvas.height = h;
+    const cx = cropCanvas.getContext('2d');
+    const draw = () => { cx.drawImage(v, (fw-w)/2, 0, w, fh, 0, 0, w, h); cropRaf = requestAnimationFrame(draw); };
+    draw();
+    src = new MediaStream([...cropCanvas.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
+  }
+  try{ recorder = new MediaRecorder(src, lastMime ? {mimeType:lastMime, videoBitsPerSecond:bps, audioBitsPerSecond:192000} : {}); }
+  catch(e){ recorder = new MediaRecorder(src); }
   lastMime = recorder.mimeType || lastMime || 'video/mp4';
   chunks = [];
   recorder.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
   recorder.onstop = finish;
   recorder.start(1000);
   recStart = Date.now();
-  $('rec').classList.add('on'); $('rec').disabled = false; $('timer').classList.add('on');
+  $('rec').classList.add('on'); $('rec').disabled = false; $('recLbl').textContent = 'Стоп'; $('timer').classList.add('on');
   $('flipBtn').disabled = true; $('backBtn').disabled = true;
   tick = setInterval(()=>{ const s=Math.floor((Date.now()-recStart)/1000); $('timer').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }, 250);
   startVoice();
@@ -408,9 +428,10 @@ function finish(){
   const dur = Math.round((Date.now()-recStart)/1000);
   lastBlob = new Blob(chunks, {type: lastMime.split(';')[0]});
   recorder = null;
-  $('rec').classList.remove('on'); $('timer').classList.remove('on'); $('timer').textContent='00:00';
+  cancelAnimationFrame(cropRaf); cropCanvas = null;
+  $('rec').classList.remove('on'); $('recLbl').textContent = 'Запись'; $('timer').classList.remove('on'); $('timer').textContent='00:00';
   $('flipBtn').disabled = false; $('backBtn').disabled = false; $('paused').classList.add('hidden');
-  const [w,h] = frameSize();
+  const [w,h] = outSize();
   $('result').src = URL.createObjectURL(lastBlob);
   $('resMeta').textContent = `${w}×${h} · ${dur} с · ${(lastBlob.size/1048576).toFixed(1)} МБ · ${lastMime.includes('mp4')?'MP4':'WebM'}`;
   show('done');
