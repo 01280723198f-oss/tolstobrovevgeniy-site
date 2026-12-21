@@ -131,7 +131,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <label><span>Автобаланс белого<span class="sub">убирает жёлтый/синий оттенок от ламп</span></span> <input type="checkbox" id="autoWB"></label>
     <label>Осветлить <input type="range" id="light" min="-30" max="60" step="5"></label>
     <label>Тепло ← → холод <input type="range" id="warm" min="-30" max="30" step="2" style="direction:rtl"></label>
-    <label>Скорость <input type="range" id="speed" min="1" max="30" step="1"></label>
+    <label><span>Скорость <b id="speedVal"></b></span> <input type="range" id="speed" min="0" max="100" step="1"></label>
     <label>Размер текста <input type="range" id="size" min="20" max="72" step="2"></label>
     <label>Прокрутка за голосом (бета): текст едет, пока говоришь <input type="checkbox" id="voice"></label>
     <label>Сетка и безопасная зона Reels <input type="checkbox" id="grid1"></label>
@@ -224,8 +224,9 @@ function seg(id,key,after){
   paint();
 }
 seg('fmtSeg','fmt'); seg('camSeg','facing'); seg('qSeg','q'); seg('gradeSeg','grade');
-$('speed').value = S.speed; $('size').value = S.size; $('cd').checked = S.cd; $('mir').checked = S.mir;
-$('speed').oninput = e => { S.speed = +e.target.value; save(); };
+if(S.sp == null) S.sp = Math.round(Math.min(30, S.speed||8)/30*100);
+$('speed').value = S.sp; $('speedVal').textContent = S.sp+'%'; $('size').value = S.size; $('cd').checked = S.cd; $('mir').checked = S.mir;
+$('speed').oninput = e => { S.sp = +e.target.value; $('speedVal').textContent = S.sp+'%'; save(); };
 $('size').oninput  = e => { S.size  = +e.target.value; save(); };
 $('cd').onchange   = e => { S.cd = e.target.checked; save(); };
 $('mir').onchange  = e => { S.mir = e.target.checked; save(); };
@@ -275,10 +276,12 @@ const cropV = () => { const [w,h] = frameSize(); return S.fmt === 'v' && w > h; 
 let cropCanvas = null, cropRaf = 0, recSrc = null;
 
 // одна камера за раз: iPhone гасит прошлую камеру, если открыть вторую
-let camSeq = 0, camP = null;
+let camSeq = 0, camP = null, camTry = 0;
 const videoConstraints = () => {
   const long = S.q === '2160' ? 3840 : 1920, short = S.q === '2160' ? 2160 : 1080;
   const p = isDesktop ? false : isPortrait(); camP = p;
+  if(camTry === 1) return { facingMode:S.facing, aspectRatio:{ideal: p ? 9/16 : 16/9}, frameRate:{ideal:30} };
+  if(camTry === 2) return { facingMode:S.facing };
   return { facingMode:S.facing, width:{ideal: p?short:long}, height:{ideal: p?long:short}, frameRate:{ideal:30} };
 };
 async function openCam(){
@@ -301,7 +304,18 @@ async function openCam(){
   await v.play().catch(()=>{});
   applyGrade(); applyRing();
   setTimeout(checkFrame, 300);
+  setTimeout(() => checkOrient(my), 900);
   setTimeout(() => checkAlive(my), 3000);
+}
+// телефон стоит вертикально, а камера дала горизонтальный кадр → вырезка из центра = приближение.
+// Пробуем попросить камеру иначе (iOS по-разному понимает размеры).
+function checkOrient(my, n = 0){
+  if(my !== camSeq || isDesktop || recorder) return;
+  const v = $('video'), w = v.videoWidth, h = v.videoHeight;
+  if(!w || !h){ if(n < 8) setTimeout(() => checkOrient(my, n + 1), 500); return; }
+  log('кадр ' + w + '×' + h + (camTry ? ' (запрос ' + camTry + ')' : ''));
+  if((isPortrait() === h >= w) || camTry >= 2) return;
+  camTry++; openCam();
 }
 // сторож «картинка есть?»: камера открыта, а кадров нет
 let reviveTries = 0;
@@ -686,7 +700,7 @@ function loop(t){
   if(running){
     const dt = lastT ? Math.min(0.1,(t-lastT)/1000) : 0;
     if(voiceOn) offset += (target - offset) * Math.min(1, dt * 5);
-    else offset = Math.min(maxOff, offset + S.speed * 6 * (S.size/36) * dt);
+    else offset = Math.min(maxOff, offset + S.sp * 1.8 * (S.size/36) * dt);
     paint();
   }
   lastT = t; requestAnimationFrame(loop);
@@ -709,8 +723,9 @@ $('prompter').addEventListener('pointerup', ()=>{
 });
 
 function hud(t){ const h=$('speedHud'); h.textContent=t; h.style.opacity=1; clearTimeout(hud.t); hud.t=setTimeout(()=>h.style.opacity=0,900); }
-$('slowBtn').onclick = ()=>{ S.speed = Math.max(1, S.speed-1); save(); $('speed').value=S.speed; hud('Скорость '+S.speed); };
-$('fastBtn').onclick = ()=>{ S.speed = Math.min(30, S.speed+1); save(); $('speed').value=S.speed; hud('Скорость '+S.speed); };
+const setSp = d => { S.sp = Math.max(0, Math.min(100, S.sp + d)); save(); $('speed').value=S.sp; $('speedVal').textContent=S.sp+'%'; hud('Скорость '+S.sp+'%'); };
+$('slowBtn').onclick = ()=>setSp(-5);
+$('fastBtn').onclick = ()=>setSp(5);
 
 /* ---------- запись ---------- */
 function pickMime(){
