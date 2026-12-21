@@ -276,13 +276,22 @@ const cropV = () => { const [w,h] = frameSize(); return S.fmt === 'v' && w > h; 
 let cropCanvas = null, cropRaf = 0, recSrc = null;
 
 // одна камера за раз: iPhone гасит прошлую камеру, если открыть вторую
-let camSeq = 0, camP = null, camTry = 0;
+const CAM_TRIES = 4;
+let camSeq = 0, camP = null, camTry = 0, camRes = [], camFinal = false;
+const camKey = () => S.facing + (isPortrait() ? 'P' : 'L');
+function camReset(){ camRes = []; camFinal = false; camTry = (S.camOK && S.camOK[camKey()]) || 0; }
 const videoConstraints = () => {
   const long = S.q === '2160' ? 3840 : 1920, short = S.q === '2160' ? 2160 : 1080;
   const p = isDesktop ? false : isPortrait(); camP = p;
-  if(camTry === 1) return { facingMode:S.facing, aspectRatio:{ideal: p ? 9/16 : 16/9}, frameRate:{ideal:30} };
-  if(camTry === 2) return { facingMode:S.facing };
-  return { facingMode:S.facing, width:{ideal: p?short:long}, height:{ideal: p?long:short}, frameRate:{ideal:30} };
+  const W = p?short:long, H = p?long:short, base = { facingMode:S.facing, frameRate:{ideal:30} };
+  // варианты запроса: iOS часто понимает ширину/высоту «по матрице» (горизонтально) и сам поворачивает кадр
+  const v = [
+    { width:{ideal:W}, height:{ideal:H} },
+    { width:{ideal:H}, height:{ideal:W} },
+    { width:{min:Math.round(short*2/3), ideal:H}, height:{ideal:W} },
+    { aspectRatio:{ideal: W/H}, width:{ideal:W}, height:{ideal:H} },
+  ][camTry] || {};
+  return Object.assign(base, v);
 };
 async function openCam(){
   const my = ++camSeq;
@@ -313,9 +322,16 @@ function checkOrient(my, n = 0){
   if(my !== camSeq || isDesktop || recorder) return;
   const v = $('video'), w = v.videoWidth, h = v.videoHeight;
   if(!w || !h){ if(n < 8) setTimeout(() => checkOrient(my, n + 1), 500); return; }
-  log('кадр ' + w + '×' + h + (camTry ? ' (запрос ' + camTry + ')' : ''));
-  if((isPortrait() === h >= w) || camTry >= 2) return;
-  camTry++; openCam();
+  log('кадр ' + w + '×' + h + ' (вариант ' + camTry + ')');
+  if(camFinal) return;
+  const okO = isPortrait() === (h >= w), q = Math.min(w, h);
+  camRes[camTry] = (okO ? 10000 : 0) + Math.min(q, 2160);           // правильная ориентация важнее, потом качество
+  if(okO && q >= 720){ S.camOK = Object.assign(S.camOK || {}, {[camKey()]: camTry}); save(); return; }
+  for(let i = 0; i < CAM_TRIES; i++) if(camRes[i] == null){ camTry = i; openCam(); return; }
+  // хорошего нет — берём лучший из опробованных
+  let best = 0; camRes.forEach((v, i) => { if(v > (camRes[best] || 0)) best = i; });
+  camFinal = true; log('лучший вариант ' + best);
+  if(best !== camTry){ camTry = best; openCam(); }
 }
 // сторож «картинка есть?»: камера открыта, а кадров нет
 let reviveTries = 0;
@@ -408,7 +424,7 @@ let rotT = 0;
 const onRotate = () => { clearTimeout(rotT); rotT = setTimeout(() => {
   if($('cam').classList.contains('hidden')) return;
   layoutPrompter();
-  if(!recorder && !isDesktop && camP !== isPortrait()) openCam();
+  if(!recorder && !isDesktop && camP !== isPortrait()){ camReset(); openCam(); }
 }, 450); };
 window.addEventListener('orientationchange', onRotate);
 window.matchMedia('(orientation: portrait)').addEventListener('change', onRotate);
@@ -887,10 +903,10 @@ $('goBtn').onclick = async ()=>{
   if(!t){ err('Сначала вставь текст.'); return; }
   renderWords(t);
   offset = 0; setRun(false);
-  show('cam'); await openCam(); layoutPrompter();
+  show('cam'); camReset(); await openCam(); layoutPrompter();
 };
 $('backBtn').onclick = ()=>{ cancelAnimationFrame(glRaf); stopStream(); show('edit'); };
-$('flipBtn').onclick = async ()=>{ S.facing = S.facing==='user' ? 'environment' : 'user'; save(); await openCam(); };
+$('flipBtn').onclick = async ()=>{ S.facing = S.facing==='user' ? 'environment' : 'user'; save(); camReset(); await openCam(); };
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden && recorder) stopRec();
   if(!document.hidden && !$('cam').classList.contains('hidden')) { lockWake(true); if(!stream || stream.getVideoTracks()[0]?.readyState!=='live') openCam(); }
