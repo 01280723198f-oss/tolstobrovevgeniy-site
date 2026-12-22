@@ -794,7 +794,7 @@ async function startRec(){
 function stopRec(){ stopVoice(); if(recorder && recorder.state !== 'inactive') recorder.stop(); setRun(false); }
 function finish(){
   clearInterval(tick);
-  const dur = Math.round((Date.now()-recStart)/1000);
+  const dur = Math.round((Date.now()-recStart)/1000); lastDur = (Date.now()-recStart)/1000;
   lastBlob = new Blob(chunks, {type: lastMime.split(';')[0]});
   recorder = null;
   cancelAnimationFrame(cropRaf); cropCanvas = null;
@@ -829,7 +829,8 @@ function leaveFix(){
 $('resBox').onclick = () => { const r = $('result'); if($('saveBtn').disabled) return; if(r.paused){ r.play(); $('playHint').classList.add('hidden'); } else { r.pause(); $('playHint').classList.remove('hidden'); } };
 
 // пересчёт видео с правкой: проигрываем и пишем заново в реальном времени
-let fixAudio = null;
+let fixAudio = null, lastDur = 0;
+const within = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(msg)), ms))]).finally(() => clearTimeout(t)); };
 async function renderFixed(){
   const r = $('result'), c = $('glc');
   if(!c.captureStream) throw new Error('нет captureStream');
@@ -839,19 +840,38 @@ async function renderFixed(){
     src.connect(dest); src.connect(spk); spk.connect(ac.destination);
     fixAudio = {ac, dest, spk};
   }
-  await fixAudio.ac.resume();
   fixAudio.spk.gain.value = 0;                      // во время пересчёта не шумим
-  r.pause(); r.loop = false; r.currentTime = 0;
-  await new Promise(ok => r.readyState >= 2 ? ok() : r.addEventListener('canplay', ok, {once:true}));
+  // iPhone не грузит видео, пока его не запустили: запускаем сразу, в нажатии, без ожидания «canplay»
+  r.loop = false; r.currentTime = 0;
+  const first = r.play();
+  fixAudio.ac.resume().catch(()=>{});
+  await within(first, 6000, 'видео не запустилось');
+  r.pause();
+  if(r.currentTime > 0){ const sk = new Promise(ok => r.addEventListener('seeked', ok, {once:true})); r.currentTime = 0; await within(sk, 3000, 'перемотка').catch(()=>{}); }
   const ms = new MediaStream([...c.captureStream(30).getVideoTracks(), ...fixAudio.dest.stream.getAudioTracks()]);
   const [w,h] = [c.width, c.height], bps = (w*h >= 3840*2160*0.9) ? 30e6 : 10e6;
   let mr; try{ mr = new MediaRecorder(ms, lastMime ? {mimeType:lastMime, videoBitsPerSecond:bps, audioBitsPerSecond:192000} : {}); }catch(e){ mr = new MediaRecorder(ms); }
   const parts = []; mr.ondataavailable = e => { if(e.data.size) parts.push(e.data); };
   const done = new Promise(ok => mr.onstop = ok);
+  const total = (isFinite(r.duration) && r.duration > 0) ? r.duration : (lastDur || 1);
   const prog = $('fixProg'); prog.classList.remove('hidden');
-  const tk = setInterval(() => prog.textContent = `Применяю правку… ${Math.min(99, Math.round(r.currentTime / (r.duration||1) * 100))}% — не закрывай экран`, 300);
-  mr.start(1000); await r.play();
-  await new Promise(ok => r.addEventListener('ended', ok, {once:true}));
+  let lastT = -1, still = 0, stalled;
+  const stall = new Promise((_, no) => stalled = no); stall.catch(()=>{});
+  let longT; const tooLong = new Promise((_, no) => longT = setTimeout(() => no(new Error('слишком долго')), (total * 2 + 20) * 1000)); tooLong.catch(()=>{});
+  const tk = setInterval(() => {
+    prog.textContent = `Применяю правку… ${Math.min(99, Math.round(r.currentTime / total * 100))}% — не закрывай экран`;
+    if(r.currentTime === lastT){ if(++still > 16) stalled(new Error('видео встало')); } else { still = 0; lastT = r.currentTime; }   // ~5 с без движения
+  }, 300);
+  try{
+    mr.start(1000);
+    await within(r.play(), 6000, 'видео не запустилось');
+    await Promise.race([new Promise(ok => r.addEventListener('ended', ok, {once:true})), stall, tooLong]);
+    clearTimeout(longT);
+  }catch(e){
+    clearInterval(tk); clearTimeout(longT); r.pause(); try{ mr.stop(); }catch(_){}
+    ms.getVideoTracks().forEach(t => t.stop()); fixAudio.spk.gain.value = 1; r.loop = true; prog.classList.add('hidden');
+    throw e;
+  }
   mr.stop(); await done; clearInterval(tk);
   ms.getVideoTracks().forEach(t => t.stop());
   fixAudio.spk.gain.value = 1; r.loop = true;
@@ -870,7 +890,9 @@ $('saveBtn').onclick = async ()=>{
   if(fixActive()){
     $('saveBtn').disabled = true; $('retakeBtn').disabled = true;
     try{ blob = await renderFixed(); }
-    catch(e){ err('Не вышло применить правку ('+e.message+') — сохраняю как было.'); }
+    catch(e){ err('Правка не применилась на этом телефоне ('+e.message+'). Видео цело — нажми «Сохранить без правки».'); log('правка: '+e.message);
+      post = {wb:0, light:0, warm:0}; ['fWB','fLight','fWarm'].forEach(id => $(id).value = 0);
+      $('saveBtn').disabled = false; $('retakeBtn').disabled = false; $('saveBtn').textContent = 'Сохранить без правки'; return; }
     $('saveBtn').disabled = false; $('retakeBtn').disabled = false;
     // готовый файл держим под рукой: повторное «Сохранить» не пересчитывает
     if(blob !== lastBlob){ lastBlob = blob; post = {wb:0, light:0, warm:0}; ['fWB','fLight','fWarm'].forEach(id => $(id).value = 0);
