@@ -878,7 +878,7 @@ async function renderFixed(){
   mr.stop(); await done; clearInterval(tk);
   ms.getVideoTracks().forEach(t => t.stop());
   fixAudio.spk.gain.value = 1; r.loop = true;
-  prog.textContent = 'Готово — правка применена';
+  prog.textContent = 'Правка готова, но видео ещё НЕ сохранено — нажми жёлтую кнопку ещё раз 👇';
   return new Blob(parts, {type: (mr.mimeType || lastMime).split(';')[0]});
 }
 $('rec').onclick = ()=> recorder ? stopRec() : startRec();
@@ -901,7 +901,7 @@ $('saveBtn').onclick = async ()=>{
     if(blob !== lastBlob){ lastBlob = blob; post = {wb:0, light:0, warm:0}; ['fWB','fLight','fWarm'].forEach(id => $(id).value = 0);
       $('result').src = URL.createObjectURL(blob); }
     // iOS просит отдельное нажатие для «Поделиться» после долгой операции
-    $('saveBtn').textContent = 'Сохранить видео ✓ правка готова'; return;
+    $('saveBtn').textContent = 'Нажми ещё раз — сохранить'; return;
   }
   $('saveBtn').textContent = 'Сохранить видео';
   log('сохранить: ' + (blob.size/1048576).toFixed(1) + ' МБ ' + (blob.type || 'без типа'));
@@ -911,7 +911,7 @@ $('saveBtn').onclick = async ()=>{
   let can = false; try{ can = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
   log('поделиться можно: ' + can);
   if(can){
-    try{ await navigator.share({files:[file]}); log('поделились'); return; }
+    try{ await navigator.share({files:[file]}); log('поделились'); $('fixProg').textContent = 'Если выбрала «Сохранить видео» — оно в «Фото»'; return; }
     catch(e){ log('поделиться: ' + e.name + ' ' + e.message); if(e.name === 'AbortError') return;
       err('Окно «Поделиться» не открылось (' + e.name + '). Нажми «Открыть видео» ниже → кнопка «Поделиться» → «Сохранить видео».'); return; }
   }
