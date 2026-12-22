@@ -63,6 +63,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 #bar{z-index:4;position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.65))}
 #bar .side{display:flex;gap:8px;align-items:center}
 #bar button{background:rgba(40,38,44,.85);min-width:46px;height:46px;padding:0 12px;font-size:15px}
+@media (max-width:400px){#bar{gap:5px;padding-left:8px;padding-right:8px}#bar button{min-width:40px;height:42px;padding:0 6px}}
 #bar #rec{width:74px;height:74px;min-width:74px;border-radius:50%;background:transparent!important;border:4px solid #fff!important;padding:0!important;display:grid;place-items:center}
 #rec i{display:block;width:56px;height:56px;border-radius:50%;background:#e5322d;transition:.2s}
 #rec.on i{width:28px;height:28px;border-radius:6px}
@@ -188,6 +189,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
     <button id="retakeBtn">↺ Переснять</button>
     <button id="saveBtn" class="main">Сохранить видео</button>
   </div>
+  <a id="openLink" class="hidden" target="_blank" rel="noopener" style="text-align:center;color:var(--gold);padding:6px;font-size:15px">Открыть видео отдельно (если не сохраняется)</a>
 </section>
 
 <div id="err" class="hidden"></div>
@@ -252,6 +254,7 @@ $('pasteBtn').onclick = async () => {
   }catch(e){ err('Буфер недоступен — нажми в поле и вставь долгим тапом.'); }
 };
 renderList();
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const IOS_MAJOR = +((navigator.userAgent.match(/OS (\d+)_\d+.* like Mac OS X/) || [])[1] || 0);
 const OLD_IOS_PWA = IOS_MAJOR > 0 && IOS_MAJOR < 17 && navigator.standalone;
 (function(){
@@ -265,7 +268,7 @@ const LOG = [];
 function log(m){ LOG.push(new Date().toTimeString().slice(0,8)+' '+m); if(LOG.length > 15) LOG.shift(); }
 window.addEventListener('error', e => log('JS: '+e.message));
 window.addEventListener('unhandledrejection', e => log('JS: '+(e.reason && e.reason.message || e.reason)));
-function err(msg){ log('⚠ '+msg); const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),6000); }
+function err(msg){ log('⚠ '+msg); const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),12000); }
 
 /* ---------- камера ---------- */
 let stream = null, recorder = null, chunks = [], recStart = 0, tick = null, wake = null, lastBlob = null, lastMime = '';
@@ -901,14 +904,22 @@ $('saveBtn').onclick = async ()=>{
     $('saveBtn').textContent = 'Сохранить видео ✓ правка готова'; return;
   }
   $('saveBtn').textContent = 'Сохранить видео';
-  const file = new File([blob], fileName(), {type:blob.type});
-  if(navigator.canShare && navigator.canShare({files:[file]})){
-    try{ await navigator.share({files:[file]}); return; }catch(e){ if(e.name==='AbortError') return; }
+  log('сохранить: ' + (blob.size/1048576).toFixed(1) + ' МБ ' + (blob.type || 'без типа'));
+  if(blob.size < 2000){ err('Запись пустая — телефон не записал картинку. Нажми 🎨 на экране камеры до «Без» и сними дубль заново.'); return; }
+  const file = new File([blob], fileName(), {type: blob.type || 'video/mp4'});
+  $('openLink').href = URL.createObjectURL(file); $('openLink').classList.remove('hidden');
+  let can = false; try{ can = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
+  log('поделиться можно: ' + can);
+  if(can){
+    try{ await navigator.share({files:[file]}); log('поделились'); return; }
+    catch(e){ log('поделиться: ' + e.name + ' ' + e.message); if(e.name === 'AbortError') return;
+      err('Окно «Поделиться» не открылось (' + e.name + '). Нажми «Открыть видео» ниже → кнопка «Поделиться» → «Сохранить видео».'); return; }
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  if(IS_IOS){ err('Нажми «Открыть видео» ниже → кнопка «Поделиться» → «Сохранить видео».'); return; }
+  const a = document.createElement('a'); a.href = $('openLink').href; a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
 };
-$('retakeBtn').onclick = ()=>{ $('result').pause(); leaveFix(); $('saveBtn').textContent = 'Сохранить видео'; offset = 0; goWord(0); target = 0; paint(); show('cam'); applyGrade(); };
+$('retakeBtn').onclick = ()=>{ $('openLink').classList.add('hidden'); $('result').pause(); leaveFix(); $('saveBtn').textContent = 'Сохранить видео'; offset = 0; goWord(0); target = 0; paint(); show('cam'); applyGrade(); };
 
 /* ---------- навигация ---------- */
 async function lockWake(on){
