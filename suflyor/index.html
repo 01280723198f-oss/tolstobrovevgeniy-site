@@ -179,6 +179,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold)}
 <section id="done" class="hidden">
   <div id="resBox"><video id="result" playsinline loop></video><div id="playHint">▶︎</div></div>
   <div class="meta" id="resMeta" style="margin:0"></div>
+  <a id="diagDone" style="font-size:13px;color:#9a948a;text-decoration:underline">не сохраняется? — показать отчёт (сделай скрин и пришли)</a>
   <div class="set" id="fix">
     <label>Убрать жёлтый <input type="range" id="fWB" min="0" max="100" step="5" value="0"></label>
     <label>Осветлить <input type="range" id="fLight" min="-30" max="80" step="5" value="0"></label>
@@ -265,7 +266,7 @@ const OLD_IOS_PWA = IOS_MAJOR > 0 && IOS_MAJOR < 17 && navigator.standalone;
 })();
 
 const LOG = [];
-function log(m){ LOG.push(new Date().toTimeString().slice(0,8)+' '+m); if(LOG.length > 15) LOG.shift(); }
+function log(m){ LOG.push(new Date().toTimeString().slice(0,8)+' '+m); if(LOG.length > 30) LOG.shift(); }
 window.addEventListener('error', e => log('JS: '+e.message));
 window.addEventListener('unhandledrejection', e => log('JS: '+(e.reason && e.reason.message || e.reason)));
 function err(msg){ log('⚠ '+msg); const e=$('err'); e.textContent=msg; e.classList.remove('hidden'); clearTimeout(err.t); err.t=setTimeout(()=>e.classList.add('hidden'),12000); }
@@ -609,6 +610,7 @@ function diagText(){
     `обработка: gl ${gl ? 'есть' : 'нет'} · glOK ${glOK} · показ ${!$('glc').classList.contains('hidden')} · пресет ${S.grade} · автосвет ${S.autoLight} · автобаланс ${S.autoWB}`,
     `яркость кадра ${(auto.meanL||0).toFixed(2)} · captureStream ${!!$('glc').captureStream} · запись ${pickMime() || 'нет MediaRecorder'}`,
     `голос ${S.voice} · формат ${S.fmt} · качество ${S.q}`,
+    'файл: ' + (lastBlob ? (lastBlob.size/1048576).toFixed(1) + ' МБ ' + (lastBlob.type||'без типа') : 'нет') + ' · собран ' + !!readyFile + ' · share ' + !!navigator.share + ' · canShare ' + !!navigator.canShare,
     '— события —', ...LOG
   ].join('\n');
 }
@@ -829,6 +831,7 @@ function leaveFix(){
   const c = $('glc'); $('video').after(c); setPreset();
 }
 [['fWB','wb'],['fLight','light'],['fWarm','warm']].forEach(([id,k]) => $(id).oninput = e => { if(post) post[k] = +e.target.value; });
+$('diagDone').onclick = () => alert(diagText());
 $('resBox').onclick = () => { const r = $('result'); if($('saveBtn').disabled) return; if(r.paused){ r.play(); $('playHint').classList.add('hidden'); } else { r.pause(); $('playHint').classList.remove('hidden'); } };
 
 // пересчёт видео с правкой: проигрываем и пишем заново в реальном времени
@@ -837,13 +840,15 @@ let fixAudio = null, lastDur = 0;
 // заранее собираем один цельный файл из байтов, чтобы в нажатии отдать его без ожидания
 let readyFile = null, readyFor = null;
 async function prepFile(blob){
-  readyFile = null; readyFor = blob;
+  readyFile = null; readyFor = null;
+  if(blob.size > 150 * 1048576){ log('файл большой (' + (blob.size/1048576).toFixed(0) + ' МБ) — отдаю как есть'); return; }
+  readyFor = blob;
   try{
     const ab = await blob.arrayBuffer();
     if(readyFor !== blob) return;
     readyFile = new File([ab], fileName(), {type: blob.type || 'video/mp4'});
     log('файл готов: ' + (readyFile.size/1048576).toFixed(1) + ' МБ');
-  }catch(e){ log('файл: ' + e.message); }
+  }catch(e){ log('файл не собрался: ' + e.message); if(readyFor === blob) readyFor = null; }
 }
 const within = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(msg)), ms))]).finally(() => clearTimeout(t)); };
 async function renderFixed(){
