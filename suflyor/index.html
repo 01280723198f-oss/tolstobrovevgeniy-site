@@ -798,7 +798,7 @@ function stopRec(){ stopVoice(); if(recorder && recorder.state !== 'inactive') r
 function finish(){
   clearInterval(tick);
   const dur = Math.round((Date.now()-recStart)/1000); lastDur = (Date.now()-recStart)/1000;
-  lastBlob = new Blob(chunks, {type: lastMime.split(';')[0]});
+  lastBlob = new Blob(chunks, {type: lastMime.split(';')[0]}); prepFile(lastBlob);
   recorder = null;
   cancelAnimationFrame(cropRaf); cropCanvas = null;
   if(recSrc && recSrc !== stream) recSrc.getVideoTracks().forEach(t=>t.stop()); recSrc = null;
@@ -833,6 +833,18 @@ $('resBox').onclick = () => { const r = $('result'); if($('saveBtn').disabled) r
 
 // пересчёт видео с правкой: проигрываем и пишем заново в реальном времени
 let fixAudio = null, lastDur = 0;
+// iPhone при «Поделиться» может отдать склейку из кусков записи пустой (0 байт) —
+// заранее собираем один цельный файл из байтов, чтобы в нажатии отдать его без ожидания
+let readyFile = null, readyFor = null;
+async function prepFile(blob){
+  readyFile = null; readyFor = blob;
+  try{
+    const ab = await blob.arrayBuffer();
+    if(readyFor !== blob) return;
+    readyFile = new File([ab], fileName(), {type: blob.type || 'video/mp4'});
+    log('файл готов: ' + (readyFile.size/1048576).toFixed(1) + ' МБ');
+  }catch(e){ log('файл: ' + e.message); }
+}
 const within = (p, ms, msg) => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(msg)), ms))]).finally(() => clearTimeout(t)); };
 async function renderFixed(){
   const r = $('result'), c = $('glc');
@@ -899,14 +911,16 @@ $('saveBtn').onclick = async ()=>{
     $('saveBtn').disabled = false; $('retakeBtn').disabled = false;
     // готовый файл держим под рукой: повторное «Сохранить» не пересчитывает
     if(blob !== lastBlob){ lastBlob = blob; post = {wb:0, light:0, warm:0}; ['fWB','fLight','fWarm'].forEach(id => $(id).value = 0);
-      $('result').src = URL.createObjectURL(blob); }
+      $('result').src = URL.createObjectURL(blob); prepFile(blob); }
     // iOS просит отдельное нажатие для «Поделиться» после долгой операции
     $('saveBtn').textContent = 'Нажми ещё раз — сохранить'; return;
   }
   $('saveBtn').textContent = 'Сохранить видео';
   log('сохранить: ' + (blob.size/1048576).toFixed(1) + ' МБ ' + (blob.type || 'без типа'));
   if(blob.size < 2000){ err('Запись пустая — телефон не записал картинку. Нажми 🎨 на экране камеры до «Без» и сними дубль заново.'); return; }
-  const file = new File([blob], fileName(), {type: blob.type || 'video/mp4'});
+  if(readyFor === blob && !readyFile){ err('Секунду — готовлю файл, нажми «Сохранить» ещё раз.'); return; }
+  const file = (readyFor === blob && readyFile) || new File([blob], fileName(), {type: blob.type || 'video/mp4'});
+  if(!file.size){ err('Файл пустой — сними дубль заново.'); return; }
   $('openLink').href = URL.createObjectURL(file); $('openLink').classList.remove('hidden');
   let can = false; try{ can = !!(navigator.canShare && navigator.canShare({files:[file]})); }catch(e){}
   log('поделиться можно: ' + can);
